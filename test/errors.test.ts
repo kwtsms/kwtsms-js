@@ -10,7 +10,9 @@ describe('API_ERRORS', () => {
       'ERR011','ERR012','ERR013','ERR019','ERR020',
       'ERR021','ERR022','ERR023','ERR024','ERR025',
       'ERR026','ERR027','ERR028','ERR029','ERR030',
-      'ERR031','ERR032','ERR033','ERR_INVALID_INPUT',
+      'ERR031','ERR032','ERR033',
+      'ERR034','ERR035','ERR036', // 2026-12-08 14:24 +03: #2172
+      'ERR_INVALID_INPUT',
     ];
     for (const code of expected) {
       assert.ok(Object.keys(API_ERRORS).includes(code), `Missing error code: ${code}`);
