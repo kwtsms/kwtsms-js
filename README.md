@@ -189,6 +189,8 @@ For >200 numbers: automatically split into batches of 200 with 0.5s delay betwee
 }
 ```
 
+Credit values (`points-charged`, `balance-after`, balance) use the exact decimal values when the API sends them.
+
 > **Always save `msg-id` immediately.** You need it for status checks. It cannot be retrieved later.
 
 ### `sms.validate(phones[])`

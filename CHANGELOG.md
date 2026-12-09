@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Bug fixes.
 
+### Changed
+- Credit values use the exact decimal values when the API sends them.
+
 ## [0.6.0] - 2026-11-06
 
 ### Added
