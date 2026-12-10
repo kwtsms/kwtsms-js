@@ -1,6 +1,6 @@
 /**
  * kwtSMS API error codes and developer-friendly action messages.
- * Maps the error codes defined by the kwtSMS API (ERR001-ERR036,
+ * Maps the error codes defined by the kwtSMS API (ERR001-ERR037,
  * with ERR014-ERR018 undefined by the API) plus ERR_INVALID_INPUT for local validation.
  */
 
@@ -40,6 +40,8 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR034: 'Your IP is a banned proxy or VPN. Send from a normal connection.',
   ERR035: 'Daily international SMS limit reached.',
   ERR036: 'Emoji are not supported.',
+  // 2026-12-10 10:13 +03: ERR037 added (HTTPS required, live 2027-01-01), #466.
+  ERR037: 'HTTPS required. Use https://www.kwtsms.com/API/ (HTTPS). Plain http is refused from 2027-01-01.',
   ERR_INVALID_INPUT: 'One or more phone numbers are invalid. See details above.',
 } as const;
 
