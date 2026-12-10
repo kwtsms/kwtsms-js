@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { loadEnvFile } from '../src/env.ts';
+import { KwtSMS } from '../src/client.ts';
 
 const TMP = '/tmp/kwtsms-test-env.env';
 
@@ -69,4 +70,29 @@ describe('loadEnvFile', () => {
   test('single-quoted value preserved', () => {
     withEnv("FOO='hello world'\n", (env) => assert.equal(env['FOO'], 'hello world'));
   });
+});
+
+// 2026-12-08 14:24 +03: KWTSMS_TEST_MODE parsing, true/yes/on accepted (was only '1'), #2172
+describe('KwtSMS.fromEnv KWTSMS_TEST_MODE', () => {
+  const cases: [string | undefined, boolean][] = [
+    ['1', true], ['true', true], ['TRUE', true], [' yes ', true], ['on', true],
+    ['0', false], ['false', false], ['', false], [undefined, false],
+  ];
+  for (const [value, expected] of cases) {
+    test(`KWTSMS_TEST_MODE=${JSON.stringify(value)} -> ${expected}`, () => {
+      const saved = { u: process.env.KWTSMS_USERNAME, p: process.env.KWTSMS_PASSWORD, t: process.env.KWTSMS_TEST_MODE };
+      process.env.KWTSMS_USERNAME = 'u';
+      process.env.KWTSMS_PASSWORD = 'p';
+      if (value === undefined) delete process.env.KWTSMS_TEST_MODE;
+      else process.env.KWTSMS_TEST_MODE = value;
+      try {
+        const sms = KwtSMS.fromEnv('/nonexistent/.env');
+        assert.equal(sms.testMode, expected);
+      } finally {
+        for (const [k, v] of [['KWTSMS_USERNAME', saved.u], ['KWTSMS_PASSWORD', saved.p], ['KWTSMS_TEST_MODE', saved.t]] as const) {
+          if (v === undefined) delete process.env[k]; else process.env[k] = v;
+        }
+      }
+    });
+  }
 });

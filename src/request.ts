@@ -45,6 +45,25 @@ export function buildUserAgent(appName = ''): string {
 }
 
 /**
+ * 2026-12-09 15:38 +03: prefer *-exact credit fields (#2172)
+ * Use the decimal *-exact credit fields when the API sends them (accounts with a credit
+ * factor above 1.00): the plain key then holds the exact value, the *-exact key is kept.
+ * Answers without *-exact keys are returned unchanged.
+ */
+export function preferExact(data: ApiResponse): ApiResponse {
+  const keys = ['available', 'purchased', 'points-charged', 'balance-after'];
+  let out = data;
+  for (const k of keys) {
+    const exact = (data as Record<string, unknown>)[`${k}-exact`];
+    if (typeof exact === 'number' && Number.isFinite(exact)) {
+      if (out === data) out = { ...data };
+      (out as Record<string, unknown>)[k] = exact;
+    }
+  }
+  return out;
+}
+
+/**
  * POST JSON to a kwtSMS endpoint. Returns parsed response object.
  *
  * Returns: the parsed JSON (which may be an OK or ERROR response)
@@ -100,7 +119,7 @@ export async function apiRequest(
         logEntry.response = data;
         logEntry.ok = data.result === 'OK';
         writeLog(logFile, logEntry);
-        resolve(data);
+        resolve(preferExact(data)); // 2026-12-09 15:38 +03: prefer *-exact credit fields (#2172)
       });
       res.on('error', (e: Error) => {
         logEntry.error = e.message;

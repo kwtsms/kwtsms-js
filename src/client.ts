@@ -173,7 +173,8 @@ export class KwtSMS {
 
     return new KwtSMS(username, password, {
       senderId: get('KWTSMS_SENDER_ID', 'KWT-SMS'),
-      testMode: get('KWTSMS_TEST_MODE', '0') === '1',
+      // 2026-12-08 14:23 +03: 1, true, yes, on (any case, trimmed) enable test mode; was === '1' only, so true sent live. #2172
+      testMode: ['1', 'true', 'yes', 'on'].includes(get('KWTSMS_TEST_MODE', '0').trim().toLowerCase()),
       logFile: get('KWTSMS_LOG_FILE', 'kwtsms.log'),
     });
   }
