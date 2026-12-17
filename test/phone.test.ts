@@ -1,8 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizePhone, validatePhoneInput } from '../src/phone.ts';
-// 2026-11-05 09:16 +03: Kuwait number tests read KWTSMS_TEST_NUMBER through test-number.ts and skip when it is unset;
-// format variants are built at runtime and compared without printing values. The old sample belongs to a real person, int-testnumber.
+// Kuwait number tests read KWTSMS_TEST_NUMBER through test-number.ts and skip when it is unset;
+// format variants are built at runtime and compared without printing values. The old sample belongs to a real person.
 import { testNumberSkip, testNumber, toArabicIndic, toPersian, splitKw, assertSameNumber } from './test-number.ts';
 
 const needsNumber = { skip: testNumberSkip };

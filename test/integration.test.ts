@@ -7,8 +7,8 @@
  * Always uses testMode=true. Credits are held in queue (recover by deleting
  * test messages from kwtsms.com Queue).
  *
- * 2026-11-05 09:18 +03: removed the client and CLI 250-number bulk sends (generated numbers belong to
- * real people) and the hardcoded fallback number; live sends go only to KWTSMS_TEST_NUMBER, int-testnumber.
+ * removed the client and CLI 250-number bulk sends (generated numbers belong to
+ * real people) and the hardcoded fallback number; live sends go only to KWTSMS_TEST_NUMBER.
  *
  * Credit budget (known before any sends):
  *   - Basic sends:     3  (mixed, +prefix, valid number)
@@ -93,8 +93,8 @@ describe('Integration: kwtSMS API (testMode=true)', () => {
 
   // ── Tests that consume zero credits ──
 
-  // 2026-11-07 02:11 +03: live wrong-credential test removed: it logged a failed login on our API every run (#995).
-  // ERR003 is covered offline in client.test.ts. Task neg-auth-tests.
+  // live wrong-credential test removed: it logged a failed login on our API every run.
+  // ERR003 is covered offline in client.test.ts. Task.
 
   skipIf(!HAS_CREDS, 'send(): email input rejected locally (no API call, 0 credits)', async () => {
     const result = await sms.send('test@example.com', 'test');

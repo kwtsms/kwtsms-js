@@ -104,7 +104,6 @@ export function cleanMessage(text: string): string {
 /**
  * Removes HTML tags: same result as s.replace(/<[^>]*>/g, '') but linear (that regex is quadratic on
  * long runs of '<'; CodeQL js/polynomial-redos).
- * 2026-11-08 13:35 +03: repo sweep (Boss 13:29).
  */
 export function stripTags(s: string): string {
   let out = '';

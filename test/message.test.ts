@@ -127,7 +127,7 @@ describe('cleanMessage: extended emoji ranges', () => {
   });
 });
 
-// 2026-11-08 13:35 +03: stripTags equals the old regex and stays linear (repo sweep, CodeQL js/polynomial-redos)
+// stripTags equals the old regex and stays linear (CodeQL js/polynomial-redos)
 import { stripTags } from '../src/message.ts';
 import { buildUserAgent } from '../src/request.ts';
 import { test as t2 } from 'node:test';

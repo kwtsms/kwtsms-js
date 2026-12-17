@@ -8,7 +8,7 @@
  * const sms = KwtSMS.fromEnv();
  * const result = await sms.send('965XXXXXXXX', 'Your OTP for MYAPP is: 123456');
  * ```
- * 2026-11-05 09:15 +03: sample number replaced by the placeholder 965XXXXXXXX, it belongs to a real person, int-testnumber.
+ * sample number replaced by the placeholder 965XXXXXXXX, it belongs to a real person.
  *
  * @example
  * ```javascript
@@ -34,7 +34,7 @@ export {
 export type { PhoneRule } from './phone.js';
 export { cleanMessage } from './message.js';
 export { API_ERRORS, enrichError } from './errors.js';
-// 2026-11-05 14:16 +03: library version and User-Agent builder (#939).
+// library version and User-Agent builder.
 export { VERSION, buildUserAgent } from './request.js';
 
 // TypeScript types

@@ -72,7 +72,7 @@ describe('loadEnvFile', () => {
   });
 });
 
-// 2026-12-08 14:24 +03: KWTSMS_TEST_MODE parsing, true/yes/on accepted (was only '1'), #2172
+// KWTSMS_TEST_MODE parsing, true/yes/on accepted (was only '1')
 describe('KwtSMS.fromEnv KWTSMS_TEST_MODE', () => {
   const cases: [string | undefined, boolean][] = [
     ['1', true], ['true', true], ['TRUE', true], [' yes ', true], ['on', true],

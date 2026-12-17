@@ -1,7 +1,5 @@
 /**
  * FILE:      test/useragent.test.ts
- * CREATED:   2026-11-05 14:16 +03
- * TASK:      Vikunja #939 (int-measure-signups)
  * AUTHOR:    M Alhassoun
  * WHAT:      Unit tests for the User-Agent kwtsms-js/<version> and the optional appName token.
  * WHY:       kwtSMS counts accounts per integration from the User-Agent; it must be exact and header-safe.

@@ -12,14 +12,14 @@
  *   const [ok, balance, err] = await sms.verify();
  *   const result = await sms.send('965XXXXXXXX', 'Your OTP for MYAPP is: 123456');
  *
- * 2026-11-05 09:15 +03: sample number replaced by the placeholder 965XXXXXXXX here and in the
- * dedup comment in send(), the old number belongs to a real person, int-testnumber.
+ * sample number replaced by the placeholder 965XXXXXXXX here and in the
+ * dedup comment in send(), the old number belongs to a real person.
  */
 
 import { validatePhoneInput } from './phone.js';
 import { cleanMessage } from './message.js';
 import { enrichError, UNKNOWN_OUTCOME_ACTION, type ApiResponse } from './errors.js';
-import { apiRequest, buildUserAgent, UnknownOutcomeError } from './request.js'; // 2026-11-05 14:16 +03: buildUserAgent (#939)
+import { apiRequest, buildUserAgent, UnknownOutcomeError } from './request.js'; // buildUserAgent
 import { loadEnvFile } from './env.js';
 
 const BATCH_SIZE = 200;
@@ -36,7 +36,7 @@ export interface KwtSMSOptions {
   logFile?: string;
   /**
    * Optional product token of the calling app or plugin, e.g. 'kwtsms-wordpress/3.5.2', sent before the
-   * library token in the User-Agent. 2026-11-05 14:16 +03: added for per-integration counts (#939).
+   * library token in the User-Agent. added for per-integration counts.
    */
   appName?: string;
 }
@@ -101,7 +101,7 @@ export class KwtSMS {
   readonly senderId: string;
   readonly testMode: boolean;
   readonly logFile: string;
-  /** User-Agent sent on every API call: "[app token ]kwtsms-js/<version>" (2026-11-05 14:16 +03, #939). */
+  /** User-Agent sent on every API call: "[app token ]kwtsms-js/<version>". */
   readonly userAgent: string;
 
   /** Cached balance from last verify() / send() call. */
@@ -147,7 +147,7 @@ export class KwtSMS {
     this.senderId = options.senderId ?? 'KWT-SMS';
     this.testMode = options.testMode ?? false;
     this.logFile = options.logFile ?? 'kwtsms.log';
-    // 2026-11-05 14:16 +03: identify the caller to the API (name and version only, no personal data), #939.
+    // identify the caller to the API (name and version only, no personal data).
     this.userAgent = buildUserAgent(options.appName ?? '');
   }
 
@@ -175,7 +175,7 @@ export class KwtSMS {
 
     return new KwtSMS(username, password, {
       senderId: get('KWTSMS_SENDER_ID', 'KWT-SMS'),
-      // 2026-12-08 14:23 +03: 1, true, yes, on (any case, trimmed) enable test mode; was === '1' only, so true sent live. #2172
+      // 1, true, yes, on (any case, trimmed) enable test mode; was === '1' only, so true sent live
       testMode: ['1', 'true', 'yes', 'on'].includes(get('KWTSMS_TEST_MODE', '0').trim().toLowerCase()),
       logFile: get('KWTSMS_LOG_FILE', 'kwtsms.log'),
     });
@@ -193,7 +193,7 @@ export class KwtSMS {
    */
   async verify(): Promise<[boolean, number | null, string | null]> {
     try {
-      const data = await apiRequest('balance', this._creds, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+      const data = await apiRequest('balance', this._creds, this.logFile, this.userAgent); // UA
       if (data.result === 'OK') {
         this._cachedBalance = Number(data['available'] ?? 0);
         this._cachedPurchased = Number(data['purchased'] ?? 0);
@@ -232,7 +232,7 @@ export class KwtSMS {
    */
   async senderids(): Promise<ApiResponse & { senderids?: string[] }> {
     try {
-      const data = await apiRequest('senderid', this._creds, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+      const data = await apiRequest('senderid', this._creds, this.logFile, this.userAgent); // UA
       if (data.result === 'OK') {
         return { result: 'OK', senderids: (data['senderid'] as string[]) ?? [] };
       }
@@ -255,7 +255,7 @@ export class KwtSMS {
    */
   async coverage(): Promise<ApiResponse> {
     try {
-      const data = await apiRequest('coverage', this._creds, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+      const data = await apiRequest('coverage', this._creds, this.logFile, this.userAgent); // UA
       return enrichError(data);
     } catch (e) {
       return { result: 'ERROR', code: 'NETWORK', description: (e as Error).message };
@@ -276,7 +276,7 @@ export class KwtSMS {
    */
   async status(msgId: string): Promise<ApiResponse> {
     try {
-      const data = await apiRequest('status', { ...this._creds, msgid: msgId }, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+      const data = await apiRequest('status', { ...this._creds, msgid: msgId }, this.logFile, this.userAgent); // UA
       return enrichError(data);
     } catch (e) {
       return {
@@ -327,7 +327,7 @@ export class KwtSMS {
 
     const payload = { ...this._creds, mobile: validNormalized.join(',') };
     try {
-      const data = await apiRequest('validate', payload, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+      const data = await apiRequest('validate', payload, this.logFile, this.userAgent); // UA
       if (data.result === 'OK') {
         const mobile = (data['mobile'] as Record<string, string[]>) ?? {};
         result.ok = mobile['OK'] ?? [];
@@ -437,7 +437,7 @@ export class KwtSMS {
         if (early) return early;
       }
       try {
-        const data = await apiRequest('send', payload, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+        const data = await apiRequest('send', payload, this.logFile, this.userAgent); // UA
         if (data.result === 'OK') {
           if (data['balance-after'] !== undefined) {
             this._cachedBalance = Number(data['balance-after']);
@@ -544,7 +544,7 @@ export class KwtSMS {
           await new Promise<void>((r) => setTimeout(r, ERR013_WAITS_MS[attempt - 1]));
         }
         try {
-          data = await apiRequest('send', payload, this.logFile, this.userAgent); // 2026-11-05 14:16 +03: UA (#939)
+          data = await apiRequest('send', payload, this.logFile, this.userAgent); // UA
         } catch (e) {
           errors.push({
             batch: i + 1,

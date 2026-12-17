@@ -11,8 +11,8 @@ describe('API_ERRORS', () => {
       'ERR021','ERR022','ERR023','ERR024','ERR025',
       'ERR026','ERR027','ERR028','ERR029','ERR030',
       'ERR031','ERR032','ERR033',
-      'ERR034','ERR035','ERR036', // 2026-12-08 14:24 +03: #2172
-      'ERR037', // 2026-12-10 10:13 +03: #466
+      'ERR034','ERR035','ERR036',
+      'ERR037',
       'ERR_INVALID_INPUT',
     ];
     for (const code of expected) {
@@ -64,7 +64,7 @@ describe('enrichError', () => {
     assert.ok(result.action!.includes('kwtsms.com'));
   });
 
-  // 2026-10-22 15:38 +03: ERR028 action no longer states a fixed 15 s window.
+  // ERR028 action no longer states a fixed 15 s window.
   test('ERR028 action says too soon', () => {
     const result = enrichError({ result: 'ERROR', code: 'ERR028', description: 'Rate limit' });
     assert.ok(result.action!.includes('too soon'));

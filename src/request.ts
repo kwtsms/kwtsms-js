@@ -10,7 +10,7 @@
 import https from 'node:https';
 import { writeLog, maskCredentials, type LogEntry } from './logger.js';
 import type { ApiResponse } from './errors.js';
-// 2026-11-05 14:16 +03: the version comes from package.json (tsup inlines only this string), #939.
+// the version comes from package.json (tsup inlines only this string).
 import { version } from '../package.json';
 
 const BASE_HOSTNAME = 'www.kwtsms.com';
@@ -35,7 +35,7 @@ const PRE_REQUEST_CODES = new Set([
 
 /**
  * Library version, read from package.json at build time and sent in the User-Agent.
- * 2026-11-05 14:16 +03: added so kwtSMS can count accounts per integration, #939.
+ * added so kwtSMS can count accounts per integration.
  */
 export const VERSION: string = version;
 
@@ -43,14 +43,14 @@ export const VERSION: string = version;
  * Build the User-Agent "[app token ]kwtsms-js/<VERSION>". The app token is caller input: anything outside
  * printable ASCII is removed (CR/LF would split the header, Node rejects non-Latin-1 header values),
  * spaces become '-', leading/trailing '-' are trimmed, and it is cut to 64 characters.
- * 2026-11-05 14:16 +03: added for per-integration counts, #939.
+ * added for per-integration counts.
  */
 export function buildUserAgent(appName = ''): string {
   const app = appName
     .replace(/[^\x20-\x7e]+/g, '')
     .trim()
     .replace(/\s+/g, '-');
-  // 2026-11-08 13:35 +03: trim '-' by scanning (the /^-+|-+$/ regex is quadratic on long '-' runs; CodeQL), then cut to 64
+  // trim '-' by scanning (the /^-+|-+$/ regex is quadratic on long '-' runs; CodeQL), then cut to 64
   let start = 0;
   let end = app.length;
   while (start < end && app[start] === '-') start++;
@@ -61,7 +61,7 @@ export function buildUserAgent(appName = ''): string {
 }
 
 /**
- * 2026-12-09 15:38 +03: prefer *-exact credit fields (#2172)
+ * prefer *-exact credit fields
  * Use the decimal *-exact credit fields when the API sends them (accounts with a credit
  * factor above 1.00): the plain key then holds the exact value, the *-exact key is kept.
  * Answers without *-exact keys are returned unchanged.
@@ -84,7 +84,7 @@ export function preferExact(data: ApiResponse): ApiResponse {
  *
  * Returns: the parsed JSON (which may be an OK or ERROR response)
  * Throws: Error on network failure, timeout, or unparseable JSON response
- * 2026-11-05 14:16 +03: userAgent parameter added, sent on every call (#939).
+ * userAgent parameter added, sent on every call.
  */
 export async function apiRequest(
   endpoint: string,
@@ -119,7 +119,7 @@ export async function apiRequest(
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Content-Length': Buffer.byteLength(body),
-        'User-Agent': userAgent, // 2026-11-05 14:16 +03: kwtsms-js/<version>, app token first (#939)
+        'User-Agent': userAgent, // kwtsms-js/<version>, app token first
       },
     };
 
@@ -153,7 +153,7 @@ export async function apiRequest(
         logEntry.response = data;
         logEntry.ok = data.result === 'OK';
         writeLog(logFile, logEntry);
-        resolve(preferExact(data)); // 2026-12-09 15:38 +03: prefer *-exact credit fields (#2172)
+        resolve(preferExact(data)); // prefer *-exact credit fields
       });
       res.on('error', (e: Error) => {
         logEntry.error = e.message;
