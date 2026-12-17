@@ -130,9 +130,21 @@ export async function apiRequest(
         const raw = Buffer.concat(chunks).toString('utf8');
         let data: ApiResponse;
         try {
-          data = JSON.parse(raw) as ApiResponse;
+          const parsed: unknown = JSON.parse(raw);
+          // null, a number, a string or an array is not a kwtSMS reply (and would throw below).
+          if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+          data = parsed as ApiResponse;
         } catch {
           const err = unknownOr(`Invalid JSON response from kwtSMS API: ${raw.slice(0, 200)}`);
+          logEntry.error = err.message;
+          writeLog(logFile, logEntry);
+          reject(err);
+          return;
+        }
+        // A send answered by a gateway or proxy (5xx, or JSON without a "result" key) is not a verdict: it may have been accepted.
+        if (isSend && ((res.statusCode ?? 0) >= 500 || !('result' in data))) {
+          const err = new UnknownOutcomeError(`Unexpected reply from kwtSMS API (HTTP ${res.statusCode ?? 0})`);
+          logEntry.response = data;
           logEntry.error = err.message;
           writeLog(logFile, logEntry);
           reject(err);

@@ -31,9 +31,10 @@ function fakeHttps(scenarios: Scenario[]) {
   return { state, restore: () => m.mock.restore() };
 }
 
-const reply = (body: string): Scenario => ({ req, cb }) => {
+const reply = (body: string, statusCode = 200): Scenario => ({ req, cb }) => {
   req.emit('finish');
-  const res = new EventEmitter();
+  const res = new EventEmitter() as EventEmitter & { statusCode?: number };
+  res.statusCode = statusCode;
   cb(res);
   res.emit('data', Buffer.from(body));
   res.emit('end');
@@ -75,6 +76,34 @@ describe('unknown outcome', () => {
     try {
       assertUnknown(await client().send(NUMBER, 'Hi'));
       assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('JSON 502 without a result key is unknown', async () => {
+    const f = fakeHttps([reply('{"message":"bad gateway"}', 502), reply(OK_BODY)]);
+    try {
+      assertUnknown(await client().send(NUMBER, 'Hi'));
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('JSON 200 without a result key is unknown', async () => {
+    const f = fakeHttps([reply('{"message":"hi"}')]);
+    try { assertUnknown(await client().send(NUMBER, 'Hi')); } finally { f.restore(); }
+  });
+
+  test('JSON null, a number or an array is unknown for send and never hangs', async () => {
+    for (const body of ['null', '42', '[1]']) {
+      const f = fakeHttps([reply(body)]);
+      try { assertUnknown(await client().send(NUMBER, 'Hi')); } finally { f.restore(); }
+    }
+  });
+
+  test('JSON null on another endpoint rejects instead of hanging', async () => {
+    const f = fakeHttps([reply('null')]);
+    try {
+      const [ok] = await client().verify();
+      assert.equal(ok, false);
     } finally { f.restore(); }
   });
 
