@@ -82,7 +82,7 @@ Create a `.env` file (never commit this file):
 KWTSMS_USERNAME=your_api_user
 KWTSMS_PASSWORD=your_api_pass
 KWTSMS_SENDER_ID=YOUR-SENDERID
-KWTSMS_TEST_MODE=1                # 1 (or true) = test mode
+KWTSMS_TEST_MODE=1                # 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
 KWTSMS_LOG_FILE=kwtsms.log
 ```
 
