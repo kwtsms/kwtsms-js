@@ -1,0 +1,201 @@
+import { test, describe, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import https from 'node:https';
+import { EventEmitter } from 'node:events';
+import { KwtSMS } from '../src/client.js';
+
+const NUMBER = '96550000001';
+const ACTION =
+  'The message may have been accepted. Check the Sending Queue or message reports in your kwtSMS account before you send it again.';
+const OK_BODY = JSON.stringify({ result: 'OK', 'msg-id': 'abc', numbers: 1, 'points-charged': 1, 'balance-after': 99 });
+
+type Scenario = (ctx: { req: EventEmitter & Record<string, any>; cb: (res: EventEmitter) => void; fireTimeout: () => void }) => void;
+
+/** Replace https.request with a fake that runs one scenario per request. Returns a counter and a restore. */
+function fakeHttps(scenarios: Scenario[]) {
+  const state = { requests: 0 };
+  const m = mock.method(https, 'request', ((_opts: unknown, cb: (res: EventEmitter) => void) => {
+    const scenario = scenarios[Math.min(state.requests, scenarios.length - 1)];
+    state.requests++;
+    const req = new EventEmitter() as EventEmitter & Record<string, any>;
+    let timeoutFn: (() => void) | null = null;
+    req.destroyed = false;
+    req.setTimeout = (_ms: number, fn: () => void) => { timeoutFn = fn; return req; };
+    req.destroy = () => { req.destroyed = true; };
+    req.write = () => true;
+    req.end = () => {
+      setImmediate(() => scenario({ req, cb, fireTimeout: () => timeoutFn && timeoutFn() }));
+    };
+    return req;
+  }) as unknown as typeof https.request);
+  return { state, restore: () => m.mock.restore() };
+}
+
+const reply = (body: string): Scenario => ({ req, cb }) => {
+  req.emit('finish');
+  const res = new EventEmitter();
+  cb(res);
+  res.emit('data', Buffer.from(body));
+  res.emit('end');
+};
+const timeoutAfterWrite: Scenario = ({ req, fireTimeout }) => { req.emit('finish'); fireTimeout(); };
+const failWith = (code: string, afterWrite: boolean): Scenario => ({ req }) => {
+  if (afterWrite) req.emit('finish');
+  const e = new Error(code) as NodeJS.ErrnoException;
+  e.code = code;
+  req.emit('error', e);
+};
+
+function client() {
+  return new KwtSMS('js_username', 'js_password', { logFile: '', testMode: true });
+}
+
+function assertUnknown(r: any) {
+  assert.equal(r.result, 'ERROR');
+  assert.equal(r.code, 'UNKNOWN_OUTCOME');
+  assert.equal(r.action, ACTION);
+}
+
+describe('unknown outcome', () => {
+  test('timeout after the request was written is unknown and not retried', async () => {
+    const f = fakeHttps([timeoutAfterWrite]);
+    try {
+      assertUnknown(await client().send(NUMBER, 'Hi'));
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('connection reset is unknown', async () => {
+    const f = fakeHttps([failWith('ECONNRESET', true)]);
+    try { assertUnknown(await client().send(NUMBER, 'Hi')); } finally { f.restore(); }
+  });
+
+  test('502 HTML body is unknown', async () => {
+    const f = fakeHttps([reply('<html>Bad Gateway</html>')]);
+    try {
+      assertUnknown(await client().send(NUMBER, 'Hi'));
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('connection refused stays NETWORK', async () => {
+    const f = fakeHttps([failWith('ECONNREFUSED', false)]);
+    try {
+      const r: any = await client().send(NUMBER, 'Hi');
+      assert.equal(r.code, 'NETWORK');
+      assert.equal(r.action, 'Check your internet connection and try again.');
+    } finally { f.restore(); }
+  });
+
+  test('DNS failure and a timeout before the request was written stay NETWORK', async () => {
+    const f = fakeHttps([failWith('ENOTFOUND', false), ({ fireTimeout }) => fireTimeout()]);
+    try {
+      assert.equal(((await client().send(NUMBER, 'Hi')) as any).code, 'NETWORK');
+      assert.equal(((await client().send(NUMBER, 'Hi')) as any).code, 'NETWORK');
+    } finally { f.restore(); }
+  });
+
+  test('other endpoints keep the plain error', async () => {
+    const f = fakeHttps([reply('<html>Bad Gateway</html>')]);
+    try {
+      const [ok, , err] = await client().verify();
+      assert.equal(ok, false);
+      assert.ok(err);
+    } finally { f.restore(); }
+  });
+
+  test('bulk continues after an unknown chunk', async () => {
+    const numbers = Array.from({ length: 450 }, (_, i) => `9655${String(i).padStart(7, '0')}`);
+    const f = fakeHttps([reply(OK_BODY), timeoutAfterWrite, reply(OK_BODY)]);
+    const orig = global.setTimeout;
+    // skip the 0.5 s pause between chunks
+    (global as any).setTimeout = (fn: () => void, ms?: number, ...a: unknown[]) => orig(fn, ms === 500 ? 0 : ms, ...a);
+    try {
+      const r: any = await client().send(numbers, 'Hi');
+      assert.equal(f.state.requests, 3);
+      assert.equal(r.result, 'PARTIAL');
+      assert.equal(r.errors[0].batch, 2);
+      assert.equal(r.errors[0].code, 'UNKNOWN_OUTCOME');
+    } finally {
+      (global as any).setTimeout = orig;
+      f.restore();
+    }
+  });
+});
+
+describe('clientRef', () => {
+  test('repeat after OK sends once', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      const first: any = await c.send(NUMBER, 'Hi', undefined, 'r1');
+      const second: any = await c.send(NUMBER, 'Hi', undefined, 'r1');
+      assert.equal(f.state.requests, 1);
+      assert.equal(first['msg-id'], 'abc');
+      assert.equal(second['msg-id'], 'abc');
+      assert.equal(second.already_sent, true);
+      assert.ok(second.note);
+    } finally { f.restore(); }
+  });
+
+  test('repeat after unknown returns unknown without sending', async () => {
+    const f = fakeHttps([timeoutAfterWrite]);
+    try {
+      const c = client();
+      await c.send(NUMBER, 'Hi', undefined, 'r1');
+      assertUnknown(await c.send(NUMBER, 'Hi', undefined, 'r1'));
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('parallel calls with the same ref send once', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      const [a, b] = (await Promise.all([
+        c.send(NUMBER, 'Hi', undefined, 'r1'),
+        c.send(NUMBER, 'Hi', undefined, 'r1'),
+      ])) as any[];
+      assert.equal(f.state.requests, 1);
+      assert.equal(a.result, 'OK');
+      assert.equal(b.result, 'ERROR');
+      assert.equal(b.code, 'SEND_IN_PROGRESS');
+    } finally { f.restore(); }
+  });
+
+  test('an API error does not keep the ref', async () => {
+    const f = fakeHttps([
+      reply(JSON.stringify({ result: 'ERROR', code: 'ERR003', description: 'Wrong username or password.' })),
+      reply(OK_BODY),
+    ]);
+    try {
+      const c = client();
+      assert.equal(((await c.send(NUMBER, 'Hi', undefined, 'r1')) as any).code, 'ERR003');
+      assert.equal(((await c.send(NUMBER, 'Hi', undefined, 'r1')) as any).result, 'OK');
+      assert.equal(f.state.requests, 2);
+    } finally { f.restore(); }
+  });
+
+  test('ref over 128 characters is rejected and nothing is sent', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const r: any = await client().send(NUMBER, 'Hi', undefined, 'x'.repeat(129));
+      assert.equal(r.result, 'ERROR');
+      assert.equal(f.state.requests, 0);
+      assert.equal(((await client().send(NUMBER, 'Hi', undefined, 'x'.repeat(128))) as any).result, 'OK');
+    } finally { f.restore(); }
+  });
+
+  test('memory is bounded at 1000 refs', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      for (let i = 0; i < 1005; i++) await c.send(NUMBER, 'Hi', undefined, `r${i}`);
+      assert.equal(f.state.requests, 1005);
+      await c.send(NUMBER, 'Hi', undefined, 'r0'); // dropped, goes out again
+      assert.equal(f.state.requests, 1006);
+      await c.send(NUMBER, 'Hi', undefined, 'r1004'); // still kept
+      assert.equal(f.state.requests, 1006);
+    } finally { f.restore(); }
+  });
+});

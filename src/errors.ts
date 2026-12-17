@@ -45,6 +45,10 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR_INVALID_INPUT: 'One or more phone numbers are invalid. See details above.',
 } as const;
 
+/** Action text for a send that may have reached kwtSMS without an answer. */
+export const UNKNOWN_OUTCOME_ACTION =
+  'The message may have been accepted. Check the Sending Queue or message reports in your kwtSMS account before you send it again.';
+
 export interface ApiResponse {
   result: string;
   code?: string;

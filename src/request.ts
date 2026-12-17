@@ -18,6 +18,22 @@ const BASE_PATH = '/API/';
 const TIMEOUT_MS = 15_000;
 
 /**
+ * A send failed after the request may have reached kwtSMS (read timeout, reset, non-JSON or cut-off reply).
+ * Only thrown for the send endpoint. Never retried by the library.
+ */
+export class UnknownOutcomeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnknownOutcomeError';
+  }
+}
+
+// Failures that happen before any request bytes can reach the server.
+const PRE_REQUEST_CODES = new Set([
+  'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'EADDRNOTAVAIL',
+]);
+
+/**
  * Library version, read from package.json at build time and sent in the User-Agent.
  * 2026-11-05 14:16 +03: added so kwtSMS can count accounts per integration, #939.
  */
@@ -88,6 +104,12 @@ export async function apiRequest(
     error: null,
   };
 
+  const isSend = endpoint === 'send';
+  // True once the whole request has been handed to the socket: from then on the server may have it.
+  let written = false;
+  const unknownOr = (message: string): Error =>
+    isSend ? new UnknownOutcomeError(message) : new Error(message);
+
   return new Promise<ApiResponse>((resolve, reject) => {
     const options = {
       hostname: BASE_HOSTNAME,
@@ -110,7 +132,7 @@ export async function apiRequest(
         try {
           data = JSON.parse(raw) as ApiResponse;
         } catch {
-          const err = new Error(`Invalid JSON response from kwtSMS API: ${raw.slice(0, 200)}`);
+          const err = unknownOr(`Invalid JSON response from kwtSMS API: ${raw.slice(0, 200)}`);
           logEntry.error = err.message;
           writeLog(logFile, logEntry);
           reject(err);
@@ -124,13 +146,16 @@ export async function apiRequest(
       res.on('error', (e: Error) => {
         logEntry.error = e.message;
         writeLog(logFile, logEntry);
-        reject(new Error(`Response stream error: ${e.message}`));
+        reject(unknownOr(`Response stream error: ${e.message}`));
       });
     });
 
     req.setTimeout(TIMEOUT_MS, () => {
       req.destroy();
-      const err = new Error(`Request timed out after ${TIMEOUT_MS}ms`);
+      // A timeout before the request was written (connect or TLS stalled) never reached the server.
+      const err = written
+        ? unknownOr(`Request timed out after ${TIMEOUT_MS}ms`)
+        : new Error(`Request timed out after ${TIMEOUT_MS}ms`);
       logEntry.error = err.message;
       writeLog(logFile, logEntry);
       reject(err);
@@ -141,8 +166,15 @@ export async function apiRequest(
       if (!req.destroyed || !logEntry.error) {
         logEntry.error = e.message;
         writeLog(logFile, logEntry);
-        reject(new Error(`Network error: ${e.message}`));
+        const code = (e as NodeJS.ErrnoException).code ?? '';
+        const mayHaveReached =
+          !PRE_REQUEST_CODES.has(code) && (written || code === 'ECONNRESET' || code === 'EPIPE');
+        reject(mayHaveReached ? unknownOr(`Network error: ${e.message}`) : new Error(`Network error: ${e.message}`));
       }
+    });
+
+    req.on('finish', () => {
+      written = true;
     });
 
     req.write(body);
