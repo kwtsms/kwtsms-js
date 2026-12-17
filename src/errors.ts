@@ -1,6 +1,6 @@
 /**
  * kwtSMS API error codes and developer-friendly action messages.
- * Maps the 28 error codes defined by the kwtSMS API (ERR001-ERR033,
+ * Maps the error codes defined by the kwtSMS API (ERR001-ERR037,
  * with ERR014-ERR018 undefined by the API) plus ERR_INVALID_INPUT for local validation.
  */
 
@@ -10,7 +10,7 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR003: 'Wrong API username or password. Check KWTSMS_USERNAME and KWTSMS_PASSWORD. These are your API credentials, not your account mobile number.',
   ERR004: 'This account does not have API access. Contact kwtSMS support to enable it.',
   ERR005: 'This account is blocked. Contact kwtSMS support.',
-  // 2026-11-05 09:15 +03: ERR006 and ERR025 use the placeholder 965XXXXXXXX, the old sample number belongs to a real person, int-testnumber.
+  // ERR006 and ERR025 use the placeholder 965XXXXXXXX, the old sample number belongs to a real person.
   ERR006: 'No valid phone numbers. Make sure each number includes the country code (e.g., 965XXXXXXXX for Kuwait, not XXXXXXXX).',
   ERR007: 'Too many numbers in a single request (maximum 200). Split into smaller batches.',
   ERR008: 'This sender ID is banned or not found. Sender IDs are case sensitive ("Kuwait" is not the same as "KUWAIT"). Check your registered sender IDs at kwtsms.com.',
@@ -29,15 +29,25 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR025: 'Invalid phone number. Make sure the number includes the country code (e.g., 965XXXXXXXX for Kuwait, not XXXXXXXX).',
   ERR026: 'This country is not activated on your account. Contact kwtSMS support to enable the destination country.',
   ERR027: 'HTML tags are not allowed in the message. Remove any HTML content and try again.',
-  // 2026-10-22 15:38 +03: ERR028 text corrected, protection is opt-in per account with a per-account window (10 s default), not a fixed 15 s.
+  // ERR028 text corrected, protection is opt-in per account with a per-account window (10 s default), not a fixed 15 s.
   ERR028: "Sent to the same number too soon. Duplicate SMS protection is on for this account, so the whole request was rejected and nothing was charged. Wait for the account's window (10 seconds by default) before resending.",
   ERR029: 'Message ID does not exist or is incorrect.',
   ERR030: 'Message is stuck in the send queue with an error. Delete it at kwtsms.com → Queue to recover credits.',
   ERR031: 'Message rejected: bad language detected.',
   ERR032: 'Message rejected: spam detected.',
   ERR033: 'No active coverage found. Contact kwtSMS support.',
+  // ERR034-ERR036 added from the API documentation (#sec-errors).
+  ERR034: 'Your IP is a banned proxy or VPN. Send from a normal connection.',
+  ERR035: 'Daily international SMS limit reached.',
+  ERR036: 'Emoji are not supported.',
+  // ERR037 added (HTTPS required).
+  ERR037: 'HTTPS required. Use https://www.kwtsms.com/API/ (HTTPS). Plain http is refused from 2027-01-01.',
   ERR_INVALID_INPUT: 'One or more phone numbers are invalid. See details above.',
 } as const;
+
+/** Action text for a send that may have reached kwtSMS without an answer. */
+export const UNKNOWN_OUTCOME_ACTION =
+  'The message may have been accepted. Check the Sending Queue or message reports in your kwtSMS account before you send it again.';
 
 export interface ApiResponse {
   result: string;

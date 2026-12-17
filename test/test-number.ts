@@ -1,7 +1,5 @@
 /**
  * FILE:      test/test-number.ts
- * CREATED:   2026-11-05 09:16 +03
- * TASK:      int-testnumber
  * AUTHOR:    M Alhassoun
  * WHAT:      Shared test helper: the test phone number and its format variants.
  * WHY:       Tests must not hardcode a phone number (sample numbers belong to real

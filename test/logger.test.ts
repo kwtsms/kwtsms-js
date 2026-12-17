@@ -44,7 +44,7 @@ describe('maskCredentials', () => {
   });
 
   test('returns the exact same object reference when no password field', () => {
-    // 2026-11-05 09:17 +03: pass-through field uses the placeholder, the old sample number belongs to a real person, int-testnumber.
+    // pass-through field uses the placeholder, the old sample number belongs to a real person.
     const original = { username: 'u', mobile: '965XXXXXXXX' };
     const result = maskCredentials(original);
     assert.strictEqual(result, original);

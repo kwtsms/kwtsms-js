@@ -19,7 +19,7 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
-      # 2026-11-06 02:55 +03: npm trusted publishing (OIDC): no NPM_TOKEN (npm write tokens expire after 90 days); needs Node >= 22.14 and npm >= 11.5.1. int-npm-oidc
+      # npm trusted publishing (OIDC): no NPM_TOKEN (npm write tokens expire after 90 days); needs Node >= 22.14 and npm >= 11.5.1.
       - name: Upgrade npm for trusted publishing
         run: npm install -g npm@^11.5.1
       - name: Install

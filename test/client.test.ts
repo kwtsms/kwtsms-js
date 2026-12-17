@@ -2,8 +2,8 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { KwtSMS, type KwtSMSOptions, type SendResult, type BulkSendResult } from '../src/client.ts';
 import type { ApiResponse } from '../src/errors.ts';
-// 2026-11-05 09:17 +03: tests that send to a valid Kuwait number read KWTSMS_TEST_NUMBER through test-number.ts and skip
-// when it is unset; the old sample number belongs to a real person, int-testnumber.
+// tests that send to a valid Kuwait number read KWTSMS_TEST_NUMBER through test-number.ts and skip
+// when it is unset; the old sample number belongs to a real person.
 import { testNumberSkip, testNumber, assertSameNumber } from './test-number.ts';
 
 const needsNumber = { skip: testNumberSkip };
@@ -269,7 +269,7 @@ describe('send(): API error enrichment', () => {
     assert.ok(result.action!.includes('IP Lockdown'));
   });
 
-  // 2026-10-22 15:38 +03: ERR028 action no longer states a fixed 15 s window.
+  // ERR028 action no longer states a fixed 15 s window.
   test('ERR028 duplicate SMS: action says too soon', needsNumber, async () => {
     sms.setResponse({ result: 'ERROR', code: 'ERR028', description: 'Too fast' });
     const result = await sms.send(testNumber(), 'test') as SendResult;

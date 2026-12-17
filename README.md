@@ -82,7 +82,7 @@ Create a `.env` file (never commit this file):
 KWTSMS_USERNAME=your_api_user
 KWTSMS_PASSWORD=your_api_pass
 KWTSMS_SENDER_ID=YOUR-SENDERID
-KWTSMS_TEST_MODE=1
+KWTSMS_TEST_MODE=1                # 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
 KWTSMS_LOG_FILE=kwtsms.log
 ```
 
@@ -162,7 +162,7 @@ const bal = await sms.balance();
 
 > **Tip:** Never call `balance()` after `send()`. The send response already includes `balance-after`. Save it. No extra API call needed.
 
-### `sms.send(mobile, message, sender?)`
+### `sms.send(mobile, message, sender?, clientRef?)`
 Send SMS to one or more numbers. Validates inputs and cleans the message automatically.
 
 ```typescript
@@ -187,6 +187,17 @@ For >200 numbers: automatically split into batches of 200 with 0.5s delay betwee
   "points-charged": 1,
   "balance-after": 180
 }
+```
+
+Credit values (`points-charged`, `balance-after`, balance) use the exact decimal values when the API sends them.
+
+**Unknown outcome and `clientRef`:**
+- If a send may have reached kwtSMS but the answer was lost (timeout after the request was written, connection reset, non-JSON or cut-off reply), the result is `code: 'UNKNOWN_OUTCOME'`. Check the Sending Queue or message reports in your account before you send again. It is never retried automatically. `NETWORK` means the request never reached kwtSMS.
+- Optional `clientRef` (max 128 characters, up to 200 numbers per call, kept in this client only, never sent to the API): the same reference after an OK or unknown result returns that result and sends nothing; while the first send is running it returns an error. An API error does not keep the reference. Only the last 1000 references are remembered; older ones are dropped.
+
+```typescript
+const r = await sms.send('965XXXXXXXX', 'Your OTP is: 123456', undefined, 'order-1042-otp');
+if (r.code === 'UNKNOWN_OUTCOME') console.log(r.action); // check the account before you send again
 ```
 
 > **Always save `msg-id` immediately.** You need it for status checks. It cannot be retrieved later.
@@ -446,7 +457,7 @@ Before going live, test these scenarios:
 - **Duplicate phone removal**: If the same number appears multiple times (in different formats), it is sent only once.
 - **Message cleaning**: Emojis removed (codepoint-safe via `Array.from()`). Hidden control characters (BOM, zero-width spaces, directional marks) removed. HTML tags stripped. Arabic-Indic digits in message body converted to Latin.
 - **Batch splitting**: More than 200 numbers are automatically split into batches of 200 with 0.5s delay between batches.
-- **ERR013 retry**: Queue-full errors are automatically retried up to 3 times with exponential backoff (30s / 60s / 120s).
+- **ERR013 retry**: In bulk sends (more than 200 numbers) a queue-full error is retried up to 3 times with backoff (30s / 60s / 120s). A single send returns ERR013.
 - **Error enrichment**: Every API error response includes an `action` field with a developer-friendly fix hint.
 - **Credential masking**: Passwords are always masked as `***` in log files. Never exposed.
 - **Balance caching**: Balance is cached from every `verify()` and `send()` response. `balance()` falls back to the cached value on API failure.
@@ -461,7 +472,7 @@ Before going live, test these scenarios:
 | ERR008 | Sender ID banned/not found | Check registered sender IDs (case-sensitive) |
 | ERR010 | Zero balance | Recharge at kwtsms.com |
 | ERR011 | Insufficient balance | Buy more credits |
-| ERR013 | Queue full | Library retries automatically |
+| ERR013 | Queue full | Bulk sends retry automatically; a single send returns it, wait and send again |
 | ERR024 | IP not whitelisted | Add IP at Account → API → IP Lockdown |
 | ERR026 | Country not activated | Contact kwtSMS support |
 | ERR028 | Sent to the same number too soon. | Duplicate SMS protection is opt-in per account; wait for the account's window (10 seconds by default) |
