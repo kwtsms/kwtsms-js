@@ -67,6 +67,8 @@ export interface BulkSendResult {
   errors: Array<{ batch: number; code: string; description: string }>;
   /** Numbers that failed local pre-validation (never sent to API). */
   invalid?: InvalidEntry[];
+  /** What to do next, set when `code` is UNKNOWN_OUTCOME. */
+  action?: string;
   /** Error code from first failed batch: mirrors SendResult shape for uniform error handling. */
   code?: string;
   /** Error description from first failed batch: mirrors SendResult shape for uniform error handling. */
@@ -422,6 +424,14 @@ export class KwtSMS {
 
     let result: SendResult | BulkSendResult;
 
+    if (clientRef !== undefined && uniqueValid.length > BATCH_SIZE) {
+      return enrichError({
+        result: 'ERROR',
+        code: 'ERR_INVALID_INPUT',
+        description: `clientRef works for at most ${BATCH_SIZE} numbers per call. Nothing was sent.`,
+      }) as SendResult;
+    }
+
     if (uniqueValid.length > BATCH_SIZE) {
       result = await this._sendBulk(uniqueValid, cleaned, effectiveSender);
     } else {
@@ -603,8 +613,12 @@ export class KwtSMS {
     };
 
     if (errors.length > 0) {
-      bulkResult.code = errors[0].code;
-      bulkResult.description = errors[0].description;
+      // Nothing confirmed, but a lost batch may have been accepted: not a plain failure.
+      const lost = okCount === 0 ? errors.find((e) => e.code === 'UNKNOWN_OUTCOME') : undefined;
+      const top = lost ?? errors[0];
+      bulkResult.code = top.code;
+      bulkResult.description = top.description;
+      if (lost) bulkResult.action = UNKNOWN_OUTCOME_ACTION;
     }
 
     return bulkResult;

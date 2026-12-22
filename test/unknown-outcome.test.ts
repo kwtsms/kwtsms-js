@@ -228,3 +228,39 @@ describe('clientRef', () => {
     } finally { f.restore(); }
   });
 });
+
+const NUMS_201 = Array.from({ length: 201 }, (_, i) => `9659${String(i).padStart(7, '0')}`);
+const REFUSED = reply(JSON.stringify({ result: 'ERROR', code: 'ERR010', description: 'x' }));
+
+describe('more than 200 numbers', () => {
+  test('clientRef is refused and nothing is sent', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const r = (await client().send(NUMS_201, 'Hi', undefined, 'r1')) as any;
+      assert.equal(r.code, 'ERR_INVALID_INPUT');
+      assert.equal(f.state.requests, 0);
+      const ok = (await client().send([...NUMS_201.slice(1), NUMS_201[1]], 'Hi', undefined, 'r1')) as any;
+      assert.equal(ok.result, 'OK');
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('nothing accepted and one batch lost is unknown', async () => {
+    const f = fakeHttps([REFUSED, timeoutAfterWrite]);
+    try {
+      const r = (await client().send(NUMS_201, 'Hi')) as any;
+      assertUnknown(r);
+      assert.deepEqual(r.errors.map((e: any) => e.code), ['ERR010', 'UNKNOWN_OUTCOME']);
+      assert.equal(f.state.requests, 2);
+    } finally { f.restore(); }
+  });
+
+  test('all batches refused keeps the API code', async () => {
+    const f = fakeHttps([REFUSED]);
+    try {
+      const r = (await client().send(NUMS_201, 'Hi')) as any;
+      assert.equal(r.code, 'ERR010');
+      assert.equal(r.action, undefined);
+    } finally { f.restore(); }
+  });
+});
