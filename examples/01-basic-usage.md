@@ -67,7 +67,7 @@ const sms = new KwtSMS('myuser', 'mypass', {
 | `KWTSMS_PASSWORD` | Yes | - |
 | `KWTSMS_SENDER_ID` | No | `KWT-SMS` |
 | `KWTSMS_TEST_MODE` | No | `0` (off) |
-| `KWTSMS_LOG_FILE` | No | `kwtsms.log` |
+| `KWTSMS_LOG_FILE` | No | empty (no log file) |
 
 ### 2. Verify credentials
 

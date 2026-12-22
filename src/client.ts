@@ -122,7 +122,7 @@ export class KwtSMS {
    * @param options   senderId, testMode, logFile
    *
    * IMPORTANT: Logging and privacy:
-   * When logFile is set (default: 'kwtsms.log'), every API call is recorded to disk
+   * When logFile is set (default: '' = no log file), every API call is recorded to disk
    * in JSONL format. Log entries include the full request payload: mobile numbers
    * and message text (including OTP codes). Passwords are always masked as "***".
    *
@@ -146,7 +146,7 @@ export class KwtSMS {
     this.#password = password;
     this.senderId = options.senderId ?? 'KWT-SMS';
     this.testMode = options.testMode ?? false;
-    this.logFile = options.logFile ?? 'kwtsms.log';
+    this.logFile = options.logFile ?? '';
     // identify the caller to the API (name and version only, no personal data).
     this.userAgent = buildUserAgent(options.appName ?? '');
   }
@@ -177,7 +177,7 @@ export class KwtSMS {
       senderId: get('KWTSMS_SENDER_ID', 'KWT-SMS'),
       // 1, true, yes, on (any case, trimmed) enable test mode; was === '1' only, so true sent live
       testMode: ['1', 'true', 'yes', 'on'].includes(get('KWTSMS_TEST_MODE', '0').trim().toLowerCase()),
-      logFile: get('KWTSMS_LOG_FILE', 'kwtsms.log'),
+      logFile: get('KWTSMS_LOG_FILE', ''),
     });
   }
 
