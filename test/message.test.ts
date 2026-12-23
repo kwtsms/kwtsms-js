@@ -135,6 +135,9 @@ import assert2 from 'node:assert/strict';
 t2('stripTags on tricky inputs', () => {
   const cases: Array<[string, string]> = [['', ''], ['plain', 'plain'], ['<b>x</b>', 'x'], ['a < b and c > d', 'a < b and c > d'], ['<a <b>', ''], ['<<<', '<<<'], ['>>><<', '>>><<'], ['x<y', 'x<y'], ['<scr<script>ipt>', 'ipt>'], ['a<b>c<d', 'ac<d'], ['<>', '<>'], ['1 < 2', '1 < 2'], ['price <5 KD', 'price <5 KD'], ['a<br/>b', 'ab'], ['<!-- c -->x', 'x'], ['5 <6 and 7> 3', '5 <6 and 7> 3']];
   for (const [c, want] of cases) assert2.equal(stripTags(c), want, JSON.stringify(c));
+  assert2.equal(cleanMessage('<<x>a href=http://e.example>'), '');
+  assert2.equal(cleanMessage('<\u200bb>hi'), 'hi');
+  assert2.equal(cleanMessage('</<b>b>q'), 'q');
 });
 t2('stripTags is fast on 200k "<"', () => {
   const t0 = Date.now();

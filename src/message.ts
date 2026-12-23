@@ -108,25 +108,24 @@ export function cleanMessage(text: string): string {
 }
 
 /**
- * Removes HTML tags: "<" followed by a letter, "/" + letter, "!" or "?", up to the next ">".
- * Other "<" stay, so "1 < 2" is kept. A scan, not a regex, so long runs of '<' stay linear.
+ * Removes HTML tags in one pass. "<" opens a tag before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
+ * Checked at every ">" on the text kept so far, so removing one tag cannot leave another.
  */
 export function stripTags(s: string): string {
-  let out = '';
-  let i = 0;
-  let from = 0;
-  while (from < s.length) {
-    const lt = s.indexOf('<', from);
-    if (lt === -1) break;
-    if (!/^(?:\/?[A-Za-z]|[!?])/.test(s.slice(lt + 1, lt + 3))) {
-      from = lt + 1;
+  const out: string[] = [];
+  let start = -1; // position in out of the first open tag
+  for (const c of s) {
+    if (c === '>' && start >= 0) {
+      out.length = start;
+      start = -1;
       continue;
     }
-    const gt = s.indexOf('>', lt + 1);
-    if (gt === -1) break;
-    out += s.slice(i, lt);
-    i = gt + 1;
-    from = i;
+    out.push(c);
+    if (start < 0) {
+      const n = out.length;
+      if (/^[A-Za-z!?]$/.test(c) && out[n - 2] === '<') start = n - 2;
+      else if (/^[A-Za-z]$/.test(c) && out[n - 2] === '/' && out[n - 3] === '<') start = n - 3;
+    }
   }
-  return out + s.slice(i);
+  return out.join('');
 }
