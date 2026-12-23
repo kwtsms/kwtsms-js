@@ -41,6 +41,11 @@ function isEmojiCodePoint(cp: number): boolean {
     (cp >= 0x1fa70 && cp <= 0x1faff) ||
     (cp >= 0x2600  && cp <= 0x26ff)  ||
     (cp >= 0x2700  && cp <= 0x27bf)  ||
+    (cp >= 0x231a  && cp <= 0x231b)  ||  // Watch, hourglass
+    (cp >= 0x23e9  && cp <= 0x23fa)  ||  // Media buttons, clocks
+    (cp >= 0x25fd  && cp <= 0x25fe)  ||  // Small squares
+    (cp >= 0x2b1b  && cp <= 0x2b1c)  ||  // Large squares
+    cp === 0x2b50 || cp === 0x2b55   ||  // Star, circle
     (cp >= 0xfe00  && cp <= 0xfe0f)  ||  // Variation selectors
     cp === 0x20e3                    ||  // Combining enclosing keycap
     (cp >= 0xe0000 && cp <= 0xe007f)     // Tags block (subdivision flags)
@@ -57,6 +62,7 @@ function isControlChar(char: string, cp: number): boolean {
   if (cp === 0x200e || cp === 0x200f) return true; // LRM, RLM
   if (cp >= 0x202a && cp <= 0x202e) return true;   // Directional formatting
   if (cp >= 0x2066 && cp <= 0x2069) return true;   // Directional isolates
+  if (cp === 0x061c || cp === 0x180e) return true; // Arabic letter mark, Mongolian separator
   return false;
 }
 
@@ -69,7 +75,7 @@ export function cleanMessage(text: string): string {
 
   // Use Array.from() to correctly iterate Unicode code points
   // (emojis are surrogate pairs in UTF-16, must not split them)
-  const chars = Array.from(text);
+  const chars = Array.from(text.replace(/\r\n?/g, '\n'));
   const result: string[] = [];
 
   for (const char of chars) {
@@ -102,19 +108,25 @@ export function cleanMessage(text: string): string {
 }
 
 /**
- * Removes HTML tags: same result as s.replace(/<[^>]*>/g, '') but linear (that regex is quadratic on
- * long runs of '<'; CodeQL js/polynomial-redos).
+ * Removes HTML tags: "<" followed by a letter, "/" + letter, "!" or "?", up to the next ">".
+ * Other "<" stay, so "1 < 2" is kept. A scan, not a regex, so long runs of '<' stay linear.
  */
 export function stripTags(s: string): string {
   let out = '';
   let i = 0;
-  while (i < s.length) {
-    const lt = s.indexOf('<', i);
+  let from = 0;
+  while (from < s.length) {
+    const lt = s.indexOf('<', from);
     if (lt === -1) break;
+    if (!/^(?:\/?[A-Za-z]|[!?])/.test(s.slice(lt + 1, lt + 3))) {
+      from = lt + 1;
+      continue;
+    }
     const gt = s.indexOf('>', lt + 1);
     if (gt === -1) break;
     out += s.slice(i, lt);
     i = gt + 1;
+    from = i;
   }
   return out + s.slice(i);
 }

@@ -25,11 +25,16 @@ function arabicDigitToLatin(char: string): string {
  * 1. Convert Arabic-Indic and Extended Arabic-Indic digits to Latin
  * 2. Strip every non-digit character (+, spaces, dashes, dots, parens, etc.)
  * 3. Strip leading zeros (handles 00 country code prefix)
+ * 4. Strip the domestic trunk zero after the country code (9660559... becomes 966559...)
  */
 export function normalizePhone(phone: string): string {
   let result = Array.from(phone).map(arabicDigitToLatin).join('');
   result = result.replace(/\D/g, '');
   result = result.replace(/^0+/, '');
+  const cc = findCountryCode(result);
+  if (cc && result.charAt(cc.length) === '0') {
+    result = cc + result.slice(cc.length).replace(/^0+/, '');
+  }
   return result;
 }
 
@@ -434,6 +439,11 @@ export function validatePhoneInput(phone: string): [boolean, string | null, stri
 
   if (raw.includes('@')) {
     return [false, `'${raw}' is an email address, not a phone number`, ''];
+  }
+
+  // Dropping a digit of another script would change the number, so refuse it
+  if (/(?![0-9])\p{Nd}/u.test(Array.from(raw).map(arabicDigitToLatin).join(''))) {
+    return [false, `'${raw}' contains digits that are not supported. Use 0-9 or Arabic digits`, ''];
   }
 
   const normalized = normalizePhone(raw);
