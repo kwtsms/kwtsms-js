@@ -367,3 +367,25 @@ describe('error code with HTTP 5xx', () => {
     }
   });
 });
+
+describe('replies that are no verdict', () => {
+  const cases: [number, string][] = [
+    [300, '{"result":"ERROR","code":"ERR010","description":"x"}'],
+    [307, '{"result":"ERROR","code":"ERR010","description":"x"}'],
+    [307, '{"result":"OK","msg-id":"m1","numbers":1,"points-charged":1,"balance-after":9}'],
+    [200, '{"result":null,"code":"ERR010"}'],
+    [500, '{"result":null,"code":"ERR010"}'],
+    [200, '{"result":null}'],
+    [500, '{"result":"OK","msg-id":"m1","numbers":1,"points-charged":1,"balance-after":9}'],
+    [503, '{"result":"ERROR","code":"X1"}'],
+  ];
+  test('each is unknown', async () => {
+    for (const [status, body] of cases) {
+      const f = fakeHttps([reply(body, status)]);
+      try {
+        const r: any = await client().send(NUMBER, 'Hi');
+        assert.equal(r.code, 'UNKNOWN_OUTCOME', `${status} ${body}`);
+      } finally { f.restore(); }
+    }
+  });
+});
