@@ -353,3 +353,17 @@ describe('unusable replies', () => {
     }
   });
 });
+
+describe('error code with HTTP 5xx', () => {
+  test('stays that code and the same clientRef can send the corrected retry', async () => {
+    for (const status of [500, 502, 504]) {
+      const f = fakeHttps([reply('{"result":"ERROR","code":"ERR003","description":"x"}', status), reply(OK_BODY)]);
+      try {
+        const c = client();
+        assert.equal(((await c.send(NUMBER, 'Hi', undefined, 'r1')) as any).code, 'ERR003');
+        assert.equal(((await c.send(NUMBER, 'Hi corrected', undefined, 'r1')) as any).result, 'OK');
+        assert.equal(f.state.requests, 2);
+      } finally { f.restore(); }
+    }
+  });
+});
