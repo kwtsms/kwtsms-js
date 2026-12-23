@@ -264,3 +264,92 @@ describe('more than 200 numbers', () => {
     } finally { f.restore(); }
   });
 });
+
+const REUSED = {
+  result: 'ERROR',
+  code: 'REFERENCE_REUSED',
+  description: 'This client reference was already used for a different message.',
+  action: 'Use a new reference for each new message.',
+};
+
+describe('clientRef content', () => {
+  test('a finished ref with other content is refused', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      await c.send(NUMBER, 'Hi', undefined, 'r1');
+      assert.deepEqual(await c.send(NUMBER, 'Other code', undefined, 'r1'), REUSED);
+      assert.deepEqual(await c.send('96550000002', 'Hi', undefined, 'r1'), REUSED);
+      assert.deepEqual(await c.send(NUMBER, 'Hi', 'OTHER', 'r1'), REUSED);
+      (c as any).testMode = false;
+      assert.deepEqual(await c.send(NUMBER, 'Hi', undefined, 'r1'), REUSED);
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('a running ref with other content is refused', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      const [a, b] = (await Promise.all([
+        c.send(NUMBER, 'Hi', undefined, 'r1'),
+        c.send(NUMBER, 'Other', undefined, 'r1'),
+      ])) as any[];
+      assert.equal(a.result, 'OK');
+      assert.deepEqual(b, REUSED);
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('order and duplicates of numbers do not matter', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      await c.send([NUMBER, '96550000002'], 'Hi', undefined, 'r1');
+      const again: any = await c.send(['96550000002', NUMBER, `+${NUMBER}`], 'Hi', undefined, 'r1');
+      assert.equal(again.already_sent, true);
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('the limit never drops a running ref', async () => {
+    let finish: (() => void) | undefined;
+    const held: Scenario = (ctx) => { finish = () => reply(OK_BODY)(ctx); };
+    const f = fakeHttps([held, reply(OK_BODY)]);
+    try {
+      const c = client();
+      const slow = c.send(NUMBER, 'Hi', undefined, 'slow');
+      for (let i = 0; i < 1005; i++) await c.send(NUMBER, 'Hi', undefined, `n${i}`);
+      assert.equal(((await c.send(NUMBER, 'Hi', undefined, 'slow')) as any).code, 'SEND_IN_PROGRESS');
+      assert.equal(f.state.requests, 1006);
+      assert.equal((c as any)._refs.size, 1000);
+      finish!();
+      assert.equal(((await slow) as any).result, 'OK');
+    } finally { f.restore(); }
+  });
+
+  test('the store grows when nothing is finished', () => {
+    const c = client() as any;
+    for (let i = 0; i < 1002; i++) assert.equal(c._refBegin(`p${i}`, 'x'), null);
+    assert.equal(c._refBegin('p0', 'x').code, 'SEND_IN_PROGRESS');
+  });
+});
+
+describe('unusable replies', () => {
+  test('[], null, a string, a result-less 502 or 504 and non UTF-8 text are unknown', async () => {
+    for (const [body, status] of [['[]', 200], ['null', 200], ['"ok"', 200], ['{"message":"x"}', 502], ['{"message":"x"}', 504], ['\ufffd\ufffd{', 200]] as const) {
+      const f = fakeHttps([reply(body, status)]);
+      try { assertUnknown(await client().send(NUMBER, 'Hi')); } finally { f.restore(); }
+    }
+  });
+
+  test('a redirect is unknown and the send is not posted again', async () => {
+    for (const status of [307, 308]) {
+      const f = fakeHttps([reply('', status), reply(OK_BODY)]);
+      try {
+        assertUnknown(await client().send(NUMBER, 'Hi'));
+        assert.equal(f.state.requests, 1);
+      } finally { f.restore(); }
+    }
+  });
+});

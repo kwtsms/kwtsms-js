@@ -18,6 +18,7 @@
 
 import { validatePhoneInput } from './phone.js';
 import { cleanMessage } from './message.js';
+import { createHash } from 'node:crypto';
 import { enrichError, UNKNOWN_OUTCOME_ACTION, type ApiResponse } from './errors.js';
 import { apiRequest, buildUserAgent, UnknownOutcomeError } from './request.js'; // buildUserAgent
 import { loadEnvFile } from './env.js';
@@ -96,6 +97,11 @@ export interface ValidateResult {
 }
 
 // ── KwtSMS class ──────────────────────────────────────────────────────────────
+
+/** Fingerprint of what a send would deliver; number order and duplicates do not matter. */
+function contentHash(numbers: string[], message: string, sender: string, test: string): string {
+  return createHash('sha256').update(JSON.stringify([[...numbers].sort(), message, sender, test])).digest('hex');
+}
 
 export class KwtSMS {
   readonly username: string;
@@ -443,7 +449,8 @@ export class KwtSMS {
         test: this.testMode ? '1' : '0',
       };
       if (clientRef !== undefined) {
-        const early = this._refBegin(clientRef);
+        const content = contentHash(uniqueValid, cleaned, effectiveSender, payload.test);
+        const early = this._refBegin(clientRef, content);
         if (early) return early;
       }
       try {
@@ -481,17 +488,27 @@ export class KwtSMS {
   // ── clientRef memory (internal) ───────────────────────────────────────────
 
   /** In-process only, never sent to the API. Map keeps insertion order, so the oldest entry goes first. */
-  private readonly _refs = new Map<string, { pending: boolean; result: SendResult | null }>();
+  private readonly _refs = new Map<string, { pending: boolean; result: SendResult | null; content: string }>();
 
   /** Claim a reference. Returns a result to hand back (nothing is sent), or null to go ahead. */
-  private _refBegin(ref: string): SendResult | null {
+  private _refBegin(ref: string, content: string): SendResult | null {
     const entry = this._refs.get(ref);
     if (!entry) {
-      this._refs.set(ref, { pending: true, result: null });
-      while (this._refs.size > CLIENT_REF_MAX_ENTRIES) {
-        this._refs.delete(this._refs.keys().next().value as string);
+      this._refs.set(ref, { pending: true, result: null, content });
+      // Drop the oldest finished ones only: a running send must keep its reference.
+      for (const [key, value] of this._refs) {
+        if (this._refs.size <= CLIENT_REF_MAX_ENTRIES) break;
+        if (!value.pending) this._refs.delete(key);
       }
       return null;
+    }
+    if (entry.content !== content) {
+      return {
+        result: 'ERROR',
+        code: 'REFERENCE_REUSED',
+        description: 'This client reference was already used for a different message.',
+        action: 'Use a new reference for each new message.',
+      } as SendResult;
     }
     if (entry.pending || !entry.result) {
       return {
@@ -512,7 +529,8 @@ export class KwtSMS {
   /** Keep an OK or unknown result for the reference; forget it after any other error. */
   private _refEnd(ref: string, result: SendResult): void {
     if (result.result === 'OK' || result.code === 'UNKNOWN_OUTCOME') {
-      if (this._refs.has(ref)) this._refs.set(ref, { pending: false, result: { ...result } });
+      const entry = this._refs.get(ref);
+      if (entry) this._refs.set(ref, { ...entry, pending: false, result: { ...result } });
     } else {
       this._refs.delete(ref);
     }
