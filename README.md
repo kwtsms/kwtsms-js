@@ -83,7 +83,7 @@ KWTSMS_USERNAME=your_api_user
 KWTSMS_PASSWORD=your_api_pass
 KWTSMS_SENDER_ID=YOUR-SENDERID
 KWTSMS_TEST_MODE=1                # 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
-KWTSMS_LOG_FILE=kwtsms.log
+KWTSMS_LOG_FILE=
 ```
 
 Or pass credentials directly:
@@ -91,7 +91,7 @@ Or pass credentials directly:
 const sms = new KwtSMS('your_api_user', 'your_api_pass', {
   senderId: 'MY-APP',
   testMode: false,
-  logFile: 'kwtsms.log',
+  logFile: '',
 });
 ```
 
@@ -426,7 +426,7 @@ Before going live:
 - [ ] Admin notification on low balance
 - [ ] Monitoring on failed sends and error rate spikes
 
-**OTP / sensitive messages:** set `logFile: ''` to disable logging, or ensure `kwtsms.log` has `chmod 600`. Log entries include message bodies and phone numbers (passwords are always masked).
+**OTP / sensitive messages:** no log file is written by default. If you set `logFile`, use a full path outside any web folder and `chmod 600`. Log entries include message bodies and phone numbers (passwords are always masked).
 
 ## Implementation Checklist
 

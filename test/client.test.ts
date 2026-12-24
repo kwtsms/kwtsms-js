@@ -149,11 +149,11 @@ describe('KwtSMS constructor', () => {
     assert.throws(() => new KwtSMS('user', ''), /username and password are required/);
   });
 
-  test('sets defaults: senderId=KWT-SMS, testMode=false, logFile=kwtsms.log', () => {
+  test('sets defaults: senderId=KWT-SMS, testMode=false, no log file', () => {
     const sms = new KwtSMS('user', 'pass');
     assert.equal(sms.senderId, 'KWT-SMS');
     assert.equal(sms.testMode, false);
-    assert.equal(sms.logFile, 'kwtsms.log');
+    assert.equal(sms.logFile, '');
   });
 
   test('accepts custom options', () => {
