@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- ERR038 and the list of blocked numbers in the send result.
+
 ## [0.7.1] - 2026-12-24
 
 ### Changed

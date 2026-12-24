@@ -1,6 +1,6 @@
 /**
  * kwtSMS API error codes and developer-friendly action messages.
- * Maps the error codes defined by the kwtSMS API (ERR001-ERR037,
+ * Maps the error codes defined by the kwtSMS API (ERR001-ERR038,
  * with ERR014-ERR018 undefined by the API) plus ERR_INVALID_INPUT for local validation.
  */
 
@@ -42,6 +42,7 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR036: 'Emoji are not supported.',
   // ERR037 added (HTTPS required).
   ERR037: 'HTTPS required. Use https://www.kwtsms.com/API/ (HTTPS). Plain http is refused from 2027-01-01.',
+  ERR038: 'The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.',
   ERR_INVALID_INPUT: 'One or more phone numbers are invalid. See details above.',
 } as const;
 
