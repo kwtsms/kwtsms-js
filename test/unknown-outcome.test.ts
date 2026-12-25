@@ -228,3 +228,217 @@ describe('clientRef', () => {
     } finally { f.restore(); }
   });
 });
+
+const NUMS_201 = Array.from({ length: 201 }, (_, i) => `9659${String(i).padStart(7, '0')}`);
+const REFUSED = reply(JSON.stringify({ result: 'ERROR', code: 'ERR010', description: 'x' }));
+
+describe('more than 200 numbers', () => {
+  test('clientRef is refused and nothing is sent', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const r = (await client().send(NUMS_201, 'Hi', undefined, 'r1')) as any;
+      assert.equal(r.code, 'ERR_INVALID_INPUT');
+      assert.equal(f.state.requests, 0);
+      const ok = (await client().send([...NUMS_201.slice(1), NUMS_201[1]], 'Hi', undefined, 'r1')) as any;
+      assert.equal(ok.result, 'OK');
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('nothing accepted and one batch lost is unknown', async () => {
+    const f = fakeHttps([REFUSED, timeoutAfterWrite]);
+    try {
+      const r = (await client().send(NUMS_201, 'Hi')) as any;
+      assertUnknown(r);
+      assert.deepEqual(r.errors.map((e: any) => e.code), ['ERR010', 'UNKNOWN_OUTCOME']);
+      assert.equal(f.state.requests, 2);
+    } finally { f.restore(); }
+  });
+
+  test('all batches refused keeps the API code', async () => {
+    const f = fakeHttps([REFUSED]);
+    try {
+      const r = (await client().send(NUMS_201, 'Hi')) as any;
+      assert.equal(r.code, 'ERR010');
+      assert.equal(r.action, undefined);
+    } finally { f.restore(); }
+  });
+});
+
+const REUSED = {
+  result: 'ERROR',
+  code: 'REFERENCE_REUSED',
+  description: 'This client reference was already used for a different message.',
+  action: 'Use a new reference for each new message.',
+};
+
+describe('clientRef content', () => {
+  test('a finished ref with other content is refused', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      await c.send(NUMBER, 'Hi', undefined, 'r1');
+      assert.deepEqual(await c.send(NUMBER, 'Other code', undefined, 'r1'), REUSED);
+      assert.deepEqual(await c.send('96550000002', 'Hi', undefined, 'r1'), REUSED);
+      assert.deepEqual(await c.send(NUMBER, 'Hi', 'OTHER', 'r1'), REUSED);
+      (c as any).testMode = false;
+      assert.deepEqual(await c.send(NUMBER, 'Hi', undefined, 'r1'), REUSED);
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('a running ref with other content is refused', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      const [a, b] = (await Promise.all([
+        c.send(NUMBER, 'Hi', undefined, 'r1'),
+        c.send(NUMBER, 'Other', undefined, 'r1'),
+      ])) as any[];
+      assert.equal(a.result, 'OK');
+      assert.deepEqual(b, REUSED);
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('order and duplicates of numbers do not matter', async () => {
+    const f = fakeHttps([reply(OK_BODY)]);
+    try {
+      const c = client();
+      await c.send([NUMBER, '96550000002'], 'Hi', undefined, 'r1');
+      const again: any = await c.send(['96550000002', NUMBER, `+${NUMBER}`], 'Hi', undefined, 'r1');
+      assert.equal(again.already_sent, true);
+      assert.equal(f.state.requests, 1);
+    } finally { f.restore(); }
+  });
+
+  test('the limit never drops a running ref', async () => {
+    let finish: (() => void) | undefined;
+    const held: Scenario = (ctx) => { finish = () => reply(OK_BODY)(ctx); };
+    const f = fakeHttps([held, reply(OK_BODY)]);
+    try {
+      const c = client();
+      const slow = c.send(NUMBER, 'Hi', undefined, 'slow');
+      for (let i = 0; i < 1005; i++) await c.send(NUMBER, 'Hi', undefined, `n${i}`);
+      assert.equal(((await c.send(NUMBER, 'Hi', undefined, 'slow')) as any).code, 'SEND_IN_PROGRESS');
+      assert.equal(f.state.requests, 1006);
+      assert.equal((c as any)._refs.size, 1000);
+      finish!();
+      assert.equal(((await slow) as any).result, 'OK');
+    } finally { f.restore(); }
+  });
+
+  test('the store grows when nothing is finished', () => {
+    const c = client() as any;
+    for (let i = 0; i < 1002; i++) assert.equal(c._refBegin(`p${i}`, 'x'), null);
+    assert.equal(c._refBegin('p0', 'x').code, 'SEND_IN_PROGRESS');
+  });
+});
+
+describe('unusable replies', () => {
+  test('[], null, a string, a result-less 502 or 504 and non UTF-8 text are unknown', async () => {
+    for (const [body, status] of [['[]', 200], ['null', 200], ['"ok"', 200], ['{"message":"x"}', 502], ['{"message":"x"}', 504], ['\ufffd\ufffd{', 200]] as const) {
+      const f = fakeHttps([reply(body, status)]);
+      try { assertUnknown(await client().send(NUMBER, 'Hi')); } finally { f.restore(); }
+    }
+  });
+
+  test('a redirect is unknown and the send is not posted again', async () => {
+    for (const status of [307, 308]) {
+      const f = fakeHttps([reply('', status), reply(OK_BODY)]);
+      try {
+        assertUnknown(await client().send(NUMBER, 'Hi'));
+        assert.equal(f.state.requests, 1);
+      } finally { f.restore(); }
+    }
+  });
+});
+
+describe('error code with HTTP 5xx', () => {
+  test('stays that code and the same clientRef can send the corrected retry', async () => {
+    for (const status of [500, 502, 504]) {
+      const f = fakeHttps([reply('{"result":"ERROR","code":"ERR003","description":"x"}', status), reply(OK_BODY)]);
+      try {
+        const c = client();
+        assert.equal(((await c.send(NUMBER, 'Hi', undefined, 'r1')) as any).code, 'ERR003');
+        assert.equal(((await c.send(NUMBER, 'Hi corrected', undefined, 'r1')) as any).result, 'OK');
+        assert.equal(f.state.requests, 2);
+      } finally { f.restore(); }
+    }
+  });
+});
+
+describe('replies that are no verdict', () => {
+  const cases: [number, string][] = [
+    [300, '{"result":"ERROR","code":"ERR010","description":"x"}'],
+    [307, '{"result":"ERROR","code":"ERR010","description":"x"}'],
+    [307, '{"result":"OK","msg-id":"m1","numbers":1,"points-charged":1,"balance-after":9}'],
+    [200, '{"result":null,"code":"ERR010"}'],
+    [500, '{"result":null,"code":"ERR010"}'],
+    [200, '{"result":null}'],
+    [500, '{"result":"OK","msg-id":"m1","numbers":1,"points-charged":1,"balance-after":9}'],
+    [503, '{"result":"ERROR","code":"X1"}'],
+  ];
+  test('each is unknown', async () => {
+    for (const [status, body] of cases) {
+      const f = fakeHttps([reply(body, status)]);
+      try {
+        const r: any = await client().send(NUMBER, 'Hi');
+        assert.equal(r.code, 'UNKNOWN_OUTCOME', `${status} ${body}`);
+      } finally { f.restore(); }
+    }
+  });
+});
+
+describe('blocked numbers', () => {
+  const numbers = Array.from({ length: 450 }, (_, i) => `9655${1000000 + i}`);
+  const okWith = (extra: object) => reply(JSON.stringify({ ...JSON.parse(OK_BODY), ...extra }));
+
+  async function run<T>(scenarios: Scenario[], fn: (c: KwtSMS) => Promise<T>) {
+    const fake = fakeHttps(scenarios);
+    try {
+      return { out: await fn(client()), requests: fake.state.requests };
+    } finally {
+      fake.restore();
+    }
+  }
+
+  test('ERR038 is final: its text, one request, reference free', async () => {
+    const body = JSON.stringify({ result: 'ERROR', code: 'ERR038', description: 'Blocked.' });
+    const { out, requests } = await run([reply(body, 406)], async (c) => [
+      await c.send(NUMBER, 'Hi', undefined, 'r1'),
+      await c.send(NUMBER, 'Hi', undefined, 'r1'),
+    ]);
+    const first = out[0] as any;
+    assert.equal(first.result, 'ERROR');
+    assert.equal(first.code, 'ERR038');
+    assert.equal(first.action, 'The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.');
+    assert.equal((out[1] as any).code, 'ERR038');
+    assert.equal(requests, 2);
+  });
+
+  test('OK answer gives the blocked numbers, unknown field is fine', async () => {
+    const { out } = await run([okWith({ 'blocked-numbers': ['96550000002'], 'new-field': {} })], (c) => c.send(NUMBER, 'Hi'));
+    assert.equal(out.result, 'OK');
+    assert.deepEqual(out['blocked-numbers'], ['96550000002']);
+  });
+
+  test('blocked-numbers that is not a list is ignored', async () => {
+    for (const bad of ['96550000002', 5, { a: 1 }, null]) {
+      const single = await run([okWith({ 'blocked-numbers': bad })], (c) => c.send(NUMBER, 'Hi'));
+      assert.equal(single.out.result, 'OK');
+      assert.equal(single.out['blocked-numbers'], undefined);
+      const bulk = await run([okWith({ 'blocked-numbers': bad })], (c) => c.send(numbers, 'Hi'));
+      assert.equal(bulk.out.result, 'OK');
+      assert.equal(bulk.out['blocked-numbers'], undefined);
+    }
+  });
+
+  test('lists of all batches are joined', async () => {
+    const { out } = await run(
+      [okWith({ 'blocked-numbers': ['1'] }), reply(OK_BODY), okWith({ 'blocked-numbers': ['2'] })],
+      (c) => c.send(numbers, 'Hi'),
+    );
+    assert.deepEqual(out['blocked-numbers'], ['1', '2']);
+  });
+});

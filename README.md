@@ -193,7 +193,7 @@ Credit values (`points-charged`, `balance-after`, balance) use the exact decimal
 
 **Unknown outcome and `clientRef`:**
 - If a send may have reached kwtSMS but the answer was lost (timeout after the request was written, connection reset, non-JSON or cut-off reply), the result is `code: 'UNKNOWN_OUTCOME'`. Check the Sending Queue or message reports in your account before you send again. It is never retried automatically. `NETWORK` means the request never reached kwtSMS.
-- Optional `clientRef` (max 128 characters, up to 200 numbers per call, kept in this client only, never sent to the API): the same reference after an OK or unknown result returns that result and sends nothing; while the first send is running it returns an error. An API error does not keep the reference. Only the last 1000 references are remembered; older ones are dropped.
+- Optional `clientRef` (max 128 characters, up to 200 numbers per call, kept in this client only, never sent to the API): the same reference with the same numbers, message, sender ID and test flag after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. The same reference with other content returns `REFERENCE_REUSED` and sends nothing: use a new reference for each new message. A call with a reference and more than 200 numbers is refused and nothing is sent. An API error does not keep the reference. The last 1000 references are remembered; the oldest finished ones are dropped, never one whose send is still running.
 
 ```typescript
 const r = await sms.send('965XXXXXXXX', 'Your OTP is: 123456', undefined, 'order-1042-otp');
@@ -478,7 +478,7 @@ Before going live, test these scenarios:
 | ERR028 | Sent to the same number too soon. | Duplicate SMS protection is opt-in per account; wait for the account's window (10 seconds by default) |
 | ERR031/032 | Rejected (language/spam) | Review message content |
 
-Full error table with all 33 codes: see [kwtSMS API docs](https://www.kwtsms.com/doc/KwtSMS.com_API_Documentation_v41.pdf).
+Full error table with all 34 codes: see [kwtSMS API docs](https://www.kwtsms.com/doc/KwtSMS.com_API_Documentation_v41.pdf).
 
 ## Examples
 
