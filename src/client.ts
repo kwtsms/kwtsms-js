@@ -49,6 +49,8 @@ export interface InvalidEntry {
 
 export interface SendResult extends ApiResponse {
   invalid?: InvalidEntry[];
+  /** Numbers of an OK send that got no SMS and cost nothing: their owners block it. Absent when none. */
+  'blocked-numbers'?: string[];
 }
 
 export interface BulkSendResult {
@@ -66,6 +68,8 @@ export interface BulkSendResult {
   'msg-ids': string[];
   /** Per-batch error details for failed batches. */
   errors: Array<{ batch: number; code: string; description: string }>;
+  /** Blocked numbers of all batches joined, see SendResult. Absent when none. */
+  'blocked-numbers'?: string[];
   /** Numbers that failed local pre-validation (never sent to API). */
   invalid?: InvalidEntry[];
   /** What to do next, set when `code` is UNKNOWN_OUTCOME. */
@@ -460,6 +464,7 @@ export class KwtSMS {
             this._cachedBalance = Number(data['balance-after']);
           }
           result = data as SendResult;
+          if (!Array.isArray(data['blocked-numbers'])) delete data['blocked-numbers'];
         } else {
           result = enrichError(data) as SendResult;
         }
@@ -550,6 +555,7 @@ export class KwtSMS {
 
     const msgIds: string[] = [];
     const errors: BulkSendResult['errors'] = [];
+    const blocked: string[] = [];
     let totalNums = 0;
     let totalPts = 0;
     let lastBalance: number | null = null;
@@ -590,6 +596,9 @@ export class KwtSMS {
         msgIds.push(String(data['msg-id'] ?? ''));
         totalNums += Number(data['numbers'] ?? batch.length);
         totalPts += Number(data['points-charged'] ?? 0);
+        if (Array.isArray(data['blocked-numbers'])) {
+          for (const n of data['blocked-numbers']) blocked.push(String(n));
+        }
         if (data['balance-after'] !== undefined) {
           lastBalance = Number(data['balance-after']);
           this._cachedBalance = lastBalance;
@@ -629,6 +638,8 @@ export class KwtSMS {
       'msg-ids': msgIds,
       errors,
     };
+
+    if (blocked.length > 0) bulkResult['blocked-numbers'] = blocked;
 
     if (errors.length > 0) {
       // Nothing confirmed, but a lost batch may have been accepted: not a plain failure.

@@ -387,5 +387,57 @@ describe('replies that are no verdict', () => {
         assert.equal(r.code, 'UNKNOWN_OUTCOME', `${status} ${body}`);
       } finally { f.restore(); }
     }
+
+
+describe('blocked numbers', () => {
+  const numbers = Array.from({ length: 450 }, (_, i) => `9655${1000000 + i}`);
+  const okWith = (extra: object) => reply(JSON.stringify({ ...JSON.parse(OK_BODY), ...extra }));
+
+  async function run<T>(scenarios: Scenario[], fn: (c: KwtSMS) => Promise<T>) {
+    const fake = fakeHttps(scenarios);
+    try {
+      return { out: await fn(client()), requests: fake.state.requests };
+    } finally {
+      fake.restore();
+    }
+  }
+
+  test('ERR038 is final: its text, one request, reference free', async () => {
+    const body = JSON.stringify({ result: 'ERROR', code: 'ERR038', description: 'Blocked.' });
+    const { out, requests } = await run([reply(body, 406)], async (c) => [
+      await c.send(NUMBER, 'Hi', undefined, 'r1'),
+      await c.send(NUMBER, 'Hi', undefined, 'r1'),
+    ]);
+    const first = out[0] as any;
+    assert.equal(first.result, 'ERROR');
+    assert.equal(first.code, 'ERR038');
+    assert.equal(first.action, 'The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.');
+    assert.equal((out[1] as any).code, 'ERR038');
+    assert.equal(requests, 2);
+  });
+
+  test('OK answer gives the blocked numbers, unknown field is fine', async () => {
+    const { out } = await run([okWith({ 'blocked-numbers': ['96550000002'], 'new-field': {} })], (c) => c.send(NUMBER, 'Hi'));
+    assert.equal(out.result, 'OK');
+    assert.deepEqual(out['blocked-numbers'], ['96550000002']);
+  });
+
+  test('blocked-numbers that is not a list is ignored', async () => {
+    for (const bad of ['96550000002', 5, { a: 1 }, null]) {
+      const single = await run([okWith({ 'blocked-numbers': bad })], (c) => c.send(NUMBER, 'Hi'));
+      assert.equal(single.out.result, 'OK');
+      assert.equal(single.out['blocked-numbers'], undefined);
+      const bulk = await run([okWith({ 'blocked-numbers': bad })], (c) => c.send(numbers, 'Hi'));
+      assert.equal(bulk.out.result, 'OK');
+      assert.equal(bulk.out['blocked-numbers'], undefined);
+    }
+  });
+
+  test('lists of all batches are joined', async () => {
+    const { out } = await run(
+      [okWith({ 'blocked-numbers': ['1'] }), reply(OK_BODY), okWith({ 'blocked-numbers': ['2'] })],
+      (c) => c.send(numbers, 'Hi'),
+    );
+    assert.deepEqual(out['blocked-numbers'], ['1', '2']);
   });
 });

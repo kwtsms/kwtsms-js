@@ -477,8 +477,11 @@ Before going live, test these scenarios:
 | ERR026 | Country not activated | Contact kwtSMS support |
 | ERR028 | Sent to the same number too soon. | Duplicate SMS protection is opt-in per account; wait for the account's window (10 seconds by default) |
 | ERR031/032 | Rejected (language/spam) | Review message content |
+| ERR038 | Number does not accept SMS from kwtSMS | Nothing was charged; do not send to it again |
 
-Full error table with all 33 codes: see [kwtSMS API docs](https://www.kwtsms.com/doc/KwtSMS.com_API_Documentation_v41.pdf).
+Numbers whose owners block SMS get nothing and cost nothing: an OK result lists them in `result['blocked-numbers']`.
+
+Full error table with all 34 codes: see [kwtSMS API docs](https://www.kwtsms.com/doc/KwtSMS.com_API_Documentation_v41.pdf).
 
 ## Examples
 
