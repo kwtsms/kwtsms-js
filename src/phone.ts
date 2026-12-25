@@ -32,7 +32,8 @@ export function normalizePhone(phone: string): string {
   result = result.replace(/\D/g, '');
   result = result.replace(/^0+/, '');
   const cc = findCountryCode(result);
-  if (cc && result.charAt(cc.length) === '0') {
+  // Some countries keep the 0 (Ivory Coast): a number that is good with it stays as it is
+  if (cc && result.charAt(cc.length) === '0' && !validatePhoneFormat(result).valid) {
     result = cc + result.slice(cc.length).replace(/^0+/, '');
   }
   return result;

@@ -387,7 +387,8 @@ describe('replies that are no verdict', () => {
         assert.equal(r.code, 'UNKNOWN_OUTCOME', `${status} ${body}`);
       } finally { f.restore(); }
     }
-
+  });
+});
 
 describe('blocked numbers', () => {
   const numbers = Array.from({ length: 450 }, (_, i) => `9655${1000000 + i}`);

@@ -147,3 +147,8 @@ test('digits of other scripts are invalid', () => {
     assert.match(error ?? '', /not supported/);
   }
 });
+
+test('a country that keeps the 0 after its code', () => {
+  assert.equal(normalizePhone('+225 07 12 34 56 78'), '2250712345678');
+  assert.equal(normalizePhone('9660559123456'), '966559123456');
+});
