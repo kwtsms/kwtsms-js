@@ -7,9 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.0] - 2027-01-07
 
-### Added
-- ERR038 and the list of blocked numbers in the send result.
-
 ### Changed
 - The same `clientRef` with other numbers, message, sender ID or test flag now returns `REFERENCE_REUSED` and sends nothing. Before, it returned the first result and the new message was not sent.
 - A send to more than 200 numbers with a `clientRef` returns an error and sends nothing. Before, the reference was ignored.
