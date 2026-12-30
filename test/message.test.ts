@@ -127,15 +127,17 @@ describe('cleanMessage: extended emoji ranges', () => {
   });
 });
 
-// stripTags equals the old regex and stays linear (CodeQL js/polynomial-redos)
+// stripTags removes only real tags and stays linear (CodeQL js/polynomial-redos)
 import { stripTags } from '../src/message.ts';
 import { buildUserAgent } from '../src/request.ts';
 import { test as t2 } from 'node:test';
 import assert2 from 'node:assert/strict';
-t2('stripTags matches /<[^>]*>/g on tricky inputs', () => {
-  // expected values are what the old /<[^>]*>/g regex returned
-  const cases: Array<[string, string]> = [['', ''], ['plain', 'plain'], ['<b>x</b>', 'x'], ['a < b and c > d', 'a  d'], ['<a <b>', ''], ['<<<', '<<<'], ['>>><<', '>>><<'], ['x<y', 'x<y'], ['<scr<script>ipt>', 'ipt>'], ['a<b>c<d', 'ac<d'], ['<>', '']];
+t2('stripTags on tricky inputs', () => {
+  const cases: Array<[string, string]> = [['', ''], ['plain', 'plain'], ['<b>x</b>', 'x'], ['a < b and c > d', 'a < b and c > d'], ['<a <b>', ''], ['<<<', '<<<'], ['>>><<', '>>><<'], ['x<y', 'x<y'], ['<scr<script>ipt>', 'ipt>'], ['a<b>c<d', 'ac<d'], ['<>', '<>'], ['1 < 2', '1 < 2'], ['price <5 KD', 'price <5 KD'], ['a<br/>b', 'ab'], ['<!-- c -->x', 'x'], ['5 <6 and 7> 3', '5 <6 and 7> 3']];
   for (const [c, want] of cases) assert2.equal(stripTags(c), want, JSON.stringify(c));
+  assert2.equal(cleanMessage('<<x>a href=http://e.example>'), '');
+  assert2.equal(cleanMessage('<\u200bb>hi'), 'hi');
+  assert2.equal(cleanMessage('</<b>b>q'), 'q');
 });
 t2('stripTags is fast on 200k "<"', () => {
   const t0 = Date.now();
@@ -149,4 +151,11 @@ t2('buildUserAgent trims dashes like before and is fast', () => {
   const t0 = Date.now();
   buildUserAgent('-'.repeat(200000) + 'a');
   assert2.ok(Date.now() - t0 < 1000);
+});
+
+t2('removes emoji outside the main blocks, hidden marks, and unifies line endings', () => {
+  assert2.equal(cleanMessage('\u231a\u23f0\u2b50\u2b55\u2b1b\u25fd'), '');
+  assert2.equal(cleanMessage('\u2192 \u00d7 \u20ac'), '\u2192 \u00d7 \u20ac');
+  assert2.equal(cleanMessage('a\r\nb\rc'), 'a\nb\nc');
+  assert2.equal(cleanMessage('a\u061cb\u180ec\u0085d\u200ee'), 'abcde');
 });

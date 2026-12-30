@@ -18,6 +18,7 @@
 
 import { validatePhoneInput } from './phone.js';
 import { cleanMessage } from './message.js';
+import { createHash } from 'node:crypto';
 import { enrichError, UNKNOWN_OUTCOME_ACTION, type ApiResponse } from './errors.js';
 import { apiRequest, buildUserAgent, UnknownOutcomeError } from './request.js'; // buildUserAgent
 import { loadEnvFile } from './env.js';
@@ -48,6 +49,8 @@ export interface InvalidEntry {
 
 export interface SendResult extends ApiResponse {
   invalid?: InvalidEntry[];
+  /** Numbers of an OK send that got no SMS and cost nothing: their owners block it. Absent when none. */
+  'blocked-numbers'?: string[];
 }
 
 export interface BulkSendResult {
@@ -65,8 +68,12 @@ export interface BulkSendResult {
   'msg-ids': string[];
   /** Per-batch error details for failed batches. */
   errors: Array<{ batch: number; code: string; description: string }>;
+  /** Blocked numbers of all batches joined, see SendResult. Absent when none. */
+  'blocked-numbers'?: string[];
   /** Numbers that failed local pre-validation (never sent to API). */
   invalid?: InvalidEntry[];
+  /** What to do next, set when `code` is UNKNOWN_OUTCOME. */
+  action?: string;
   /** Error code from first failed batch: mirrors SendResult shape for uniform error handling. */
   code?: string;
   /** Error description from first failed batch: mirrors SendResult shape for uniform error handling. */
@@ -94,6 +101,11 @@ export interface ValidateResult {
 }
 
 // ── KwtSMS class ──────────────────────────────────────────────────────────────
+
+/** Fingerprint of what a send would deliver; number order and duplicates do not matter. */
+function contentHash(numbers: string[], message: string, sender: string, test: string): string {
+  return createHash('sha256').update(JSON.stringify([[...numbers].sort(), message, sender, test])).digest('hex');
+}
 
 export class KwtSMS {
   readonly username: string;
@@ -422,6 +434,14 @@ export class KwtSMS {
 
     let result: SendResult | BulkSendResult;
 
+    if (clientRef !== undefined && uniqueValid.length > BATCH_SIZE) {
+      return enrichError({
+        result: 'ERROR',
+        code: 'ERR_INVALID_INPUT',
+        description: `clientRef works for at most ${BATCH_SIZE} numbers per call. Nothing was sent.`,
+      }) as SendResult;
+    }
+
     if (uniqueValid.length > BATCH_SIZE) {
       result = await this._sendBulk(uniqueValid, cleaned, effectiveSender);
     } else {
@@ -433,7 +453,8 @@ export class KwtSMS {
         test: this.testMode ? '1' : '0',
       };
       if (clientRef !== undefined) {
-        const early = this._refBegin(clientRef);
+        const content = contentHash(uniqueValid, cleaned, effectiveSender, payload.test);
+        const early = this._refBegin(clientRef, content);
         if (early) return early;
       }
       try {
@@ -443,6 +464,7 @@ export class KwtSMS {
             this._cachedBalance = Number(data['balance-after']);
           }
           result = data as SendResult;
+          if (!Array.isArray(data['blocked-numbers'])) delete data['blocked-numbers'];
         } else {
           result = enrichError(data) as SendResult;
         }
@@ -471,17 +493,27 @@ export class KwtSMS {
   // ── clientRef memory (internal) ───────────────────────────────────────────
 
   /** In-process only, never sent to the API. Map keeps insertion order, so the oldest entry goes first. */
-  private readonly _refs = new Map<string, { pending: boolean; result: SendResult | null }>();
+  private readonly _refs = new Map<string, { pending: boolean; result: SendResult | null; content: string }>();
 
   /** Claim a reference. Returns a result to hand back (nothing is sent), or null to go ahead. */
-  private _refBegin(ref: string): SendResult | null {
+  private _refBegin(ref: string, content: string): SendResult | null {
     const entry = this._refs.get(ref);
     if (!entry) {
-      this._refs.set(ref, { pending: true, result: null });
-      while (this._refs.size > CLIENT_REF_MAX_ENTRIES) {
-        this._refs.delete(this._refs.keys().next().value as string);
+      this._refs.set(ref, { pending: true, result: null, content });
+      // Drop the oldest finished ones only: a running send must keep its reference.
+      for (const [key, value] of this._refs) {
+        if (this._refs.size <= CLIENT_REF_MAX_ENTRIES) break;
+        if (!value.pending) this._refs.delete(key);
       }
       return null;
+    }
+    if (entry.content !== content) {
+      return {
+        result: 'ERROR',
+        code: 'REFERENCE_REUSED',
+        description: 'This client reference was already used for a different message.',
+        action: 'Use a new reference for each new message.',
+      } as SendResult;
     }
     if (entry.pending || !entry.result) {
       return {
@@ -502,7 +534,8 @@ export class KwtSMS {
   /** Keep an OK or unknown result for the reference; forget it after any other error. */
   private _refEnd(ref: string, result: SendResult): void {
     if (result.result === 'OK' || result.code === 'UNKNOWN_OUTCOME') {
-      if (this._refs.has(ref)) this._refs.set(ref, { pending: false, result: { ...result } });
+      const entry = this._refs.get(ref);
+      if (entry) this._refs.set(ref, { ...entry, pending: false, result: { ...result } });
     } else {
       this._refs.delete(ref);
     }
@@ -522,6 +555,7 @@ export class KwtSMS {
 
     const msgIds: string[] = [];
     const errors: BulkSendResult['errors'] = [];
+    const blocked: string[] = [];
     let totalNums = 0;
     let totalPts = 0;
     let lastBalance: number | null = null;
@@ -562,6 +596,9 @@ export class KwtSMS {
         msgIds.push(String(data['msg-id'] ?? ''));
         totalNums += Number(data['numbers'] ?? batch.length);
         totalPts += Number(data['points-charged'] ?? 0);
+        if (Array.isArray(data['blocked-numbers'])) {
+          for (const n of data['blocked-numbers']) blocked.push(String(n));
+        }
         if (data['balance-after'] !== undefined) {
           lastBalance = Number(data['balance-after']);
           this._cachedBalance = lastBalance;
@@ -602,9 +639,15 @@ export class KwtSMS {
       errors,
     };
 
+    if (blocked.length > 0) bulkResult['blocked-numbers'] = blocked;
+
     if (errors.length > 0) {
-      bulkResult.code = errors[0].code;
-      bulkResult.description = errors[0].description;
+      // Nothing confirmed, but a lost batch may have been accepted: not a plain failure.
+      const lost = okCount === 0 ? errors.find((e) => e.code === 'UNKNOWN_OUTCOME') : undefined;
+      const top = lost ?? errors[0];
+      bulkResult.code = top.code;
+      bulkResult.description = top.description;
+      if (lost) bulkResult.action = UNKNOWN_OUTCOME_ACTION;
     }
 
     return bulkResult;

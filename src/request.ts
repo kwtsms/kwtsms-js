@@ -141,8 +141,12 @@ export async function apiRequest(
           reject(err);
           return;
         }
-        // A send answered by a gateway or proxy (5xx, or JSON without a "result" key) is not a verdict: it may have been accepted.
-        if (isSend && ((res.statusCode ?? 0) >= 500 || !('result' in data))) {
+        // A redirect, a missing or null "result", or a 5xx without a kwtSMS error code is no verdict on a send:
+        // it may have been accepted.
+        const apiError = data.result === 'ERROR' && String(data.code ?? '').startsWith('ERR');
+        const status = res.statusCode ?? 0;
+        const redirected = status >= 300 && status < 400;
+        if (isSend && (data.result == null || redirected || (status >= 500 && !apiError))) {
           const err = new UnknownOutcomeError(`Unexpected reply from kwtSMS API (HTTP ${res.statusCode ?? 0})`);
           logEntry.response = data;
           logEntry.error = err.message;

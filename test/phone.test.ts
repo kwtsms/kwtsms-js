@@ -133,3 +133,22 @@ describe('validatePhoneInput', () => {
     assert.ok(error!.includes('1 digit,') || error!.includes('1 digit '));
   });
 });
+
+test('normalize strips the trunk zero and drops digits of other scripts', () => {
+  assert.equal(normalizePhone('9660550000000'), '966550000000');
+  assert.equal(normalizePhone('965050000000'), '96550000000');
+  assert.equal(normalizePhone('9655000\u096b000'), '9655000000');
+});
+
+test('digits of other scripts are invalid', () => {
+  for (const raw of ['\u096f'.repeat(8), '9655000000\u0966', '\uff19\uff16\uff1550000000']) {
+    const [valid, error] = validatePhoneInput(raw);
+    assert.equal(valid, false);
+    assert.match(error ?? '', /not supported/);
+  }
+});
+
+test('a country that keeps the 0 after its code', () => {
+  assert.equal(normalizePhone('+225 07 12 34 56 78'), '2250712345678');
+  assert.equal(normalizePhone('9660559123456'), '966559123456');
+});

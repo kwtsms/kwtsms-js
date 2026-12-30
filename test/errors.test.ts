@@ -12,7 +12,7 @@ describe('API_ERRORS', () => {
       'ERR026','ERR027','ERR028','ERR029','ERR030',
       'ERR031','ERR032','ERR033',
       'ERR034','ERR035','ERR036',
-      'ERR037',
+      'ERR037','ERR038',
       'ERR_INVALID_INPUT',
     ];
     for (const code of expected) {

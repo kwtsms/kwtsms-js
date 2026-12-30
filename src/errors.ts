@@ -1,6 +1,6 @@
 /**
  * kwtSMS API error codes and developer-friendly action messages.
- * Maps the error codes defined by the kwtSMS API (ERR001-ERR037,
+ * Maps the error codes defined by the kwtSMS API (ERR001-ERR038,
  * with ERR014-ERR018 undefined by the API) plus ERR_INVALID_INPUT for local validation.
  */
 
@@ -17,7 +17,7 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR009: 'Message is empty. Provide a non-empty message text.',
   ERR010: 'Account balance is zero. Recharge credits at kwtsms.com.',
   ERR011: 'Insufficient balance for this send. Buy more credits at kwtsms.com.',
-  ERR012: 'Message is too long (over 6 SMS pages). Shorten your message.',
+  ERR012: 'Message is too long (over 7 SMS pages). Shorten your message.',
   ERR013: 'Send queue is full (1000 messages). Wait a moment and try again.',
   // Note: ERR014-ERR018 are not defined by the kwtSMS API (these codes do not exist).
   ERR019: 'No delivery reports found for this message.',
@@ -42,6 +42,7 @@ export const API_ERRORS: Readonly<Record<string, string>> = {
   ERR036: 'Emoji are not supported.',
   // ERR037 added (HTTPS required).
   ERR037: 'HTTPS required. Use https://www.kwtsms.com/API/ (HTTPS). Plain http is refused from 2027-01-01.',
+  ERR038: 'The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.',
   ERR_INVALID_INPUT: 'One or more phone numbers are invalid. See details above.',
 } as const;
 
