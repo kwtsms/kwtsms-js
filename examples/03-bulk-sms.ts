@@ -14,6 +14,8 @@
 
 import { KwtSMS, type BulkSendResult, type ValidateResult } from '../src/index.js';
 
+// The numbers below can belong to real people, so this example always runs in test mode: nothing is delivered.
+process.env.KWTSMS_TEST_MODE = '1';
 const sms = KwtSMS.fromEnv();
 
 const [ok, balance, err] = await sms.verify();
