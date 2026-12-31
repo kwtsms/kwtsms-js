@@ -2,7 +2,7 @@
  * Example 03: Bulk SMS
  *
  * Demonstrates:
- *   - Sending to 500+ numbers (auto-batched into groups of 200)
+ *   - Sending to more than 500 numbers (auto-batched into groups of 500)
  *   - Handling partial failure (some batches succeed, some fail)
  *   - Tracking msg-ids for later status checks
  *   - Validating numbers before sending
@@ -14,13 +14,16 @@
 
 import { KwtSMS, type BulkSendResult, type ValidateResult } from '../src/index.js';
 
+// The numbers below can belong to real people, so this example always runs in test mode: nothing is delivered.
+// A test message holds its credits until you delete it from the Queue in your kwtSMS account.
+process.env.KWTSMS_TEST_MODE = '1';
 const sms = KwtSMS.fromEnv();
 
 const [ok, balance, err] = await sms.verify();
 if (!ok) { console.error('Auth failed:', err); process.exit(1); }
 console.log(`Balance: ${balance} credits\n`);
 
-// ── Generate a list of 500 test numbers ──────────────────────────────────────
+// ── Generate a list of 1100 test numbers ──────────────────────────────────────
 // In production this comes from your database.
 function makeTestNumbers(count: number): string[] {
   const numbers: string[] = [];
@@ -32,7 +35,7 @@ function makeTestNumbers(count: number): string[] {
   return numbers;
 }
 
-const allNumbers = makeTestNumbers(500);
+const allNumbers = makeTestNumbers(1100);
 console.log(`Total numbers to send: ${allNumbers.length}`);
 
 // ── Step 1: Validate before sending (optional but recommended for big lists) ──
@@ -49,11 +52,11 @@ if (validation.rejected.length > 0) {
 }
 
 // ── Step 2: Send the full list ────────────────────────────────────────────────
-// KwtSMS auto-splits into batches of 200 with 500ms delay between each.
+// KwtSMS auto-splits into batches of 500 with 500ms delay between each.
 // That is at most 2 req/s, well under the API's 10 req/s limit.
 const MESSAGE = 'Your exclusive offer from MYAPP. Reply STOP to unsubscribe.';
 
-console.log(`\nSending to ${allNumbers.length} numbers in batches of 200...`);
+console.log(`\nSending to ${allNumbers.length} numbers in batches of 500...`);
 console.log('(This will take a moment for multiple batches)\n');
 
 const result = await sms.send(allNumbers, MESSAGE) as BulkSendResult;

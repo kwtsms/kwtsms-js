@@ -33,7 +33,8 @@ export function normalizePhone(phone: string): string {
   result = result.replace(/^0+/, '');
   const cc = findCountryCode(result);
   // Some countries keep the 0 (Ivory Coast): a number that is good with it stays as it is
-  if (cc && result.charAt(cc.length) === '0' && !validatePhoneFormat(result).valid) {
+  // A local number of 9 digits or less can start like a foreign code: it keeps its 0
+  if (cc && result.length > 9 && result.charAt(cc.length) === '0' && !validatePhoneFormat(result).valid) {
     result = cc + result.slice(cc.length).replace(/^0+/, '');
   }
   return result;

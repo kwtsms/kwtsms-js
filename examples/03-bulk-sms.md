@@ -10,21 +10,21 @@ npx tsx examples/03-bulk-sms.ts
 
 ## How Bulk Sending Works
 
-The kwtSMS API accepts a maximum of 200 numbers per request. When you pass more than 200 numbers to `sms.send()`, the library handles batching automatically:
+The kwtSMS API accepts a maximum of 500 numbers per request. When you pass more than 500 numbers to `sms.send()`, the library handles batching automatically:
 
 ```
-500 numbers → [batch 1: 200] [batch 2: 200] [batch 3: 100]
+1100 numbers → [batch 1: 500] [batch 2: 500] [batch 3: 100]
                 500ms delay    500ms delay
 ```
 
-- Batches of exactly 200 (last batch may be smaller)
+- Batches of exactly 500 (last batch may be smaller)
 - 500ms delay between batches: keeps rate at 2 req/s max
 - ERR013 (queue full) auto-retried with 30s/60s/120s backoff
 - Returns a `BulkSendResult` with aggregate totals and per-batch errors
 
 ## Return Type: BulkSendResult
 
-When you send to >200 numbers, `sms.send()` returns `BulkSendResult`:
+When you send to >500 numbers, `sms.send()` returns `BulkSendResult`:
 
 ```typescript
 interface BulkSendResult {
@@ -146,7 +146,7 @@ if (balance === null || balance < estimatedCredits) {
 The kwtSMS API allows up to 10 requests/second per IP. The library enforces 500ms between batches automatically, which keeps it well under that limit. For very large sends (10,000+ numbers), the total send time will be:
 
 ```
-50 batches × 0.5s delay = ~25 seconds minimum
+20 batches × 0.5s delay = ~10 seconds minimum
 ```
 
 Plan accordingly and don't set server timeouts shorter than the expected duration.

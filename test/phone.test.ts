@@ -98,6 +98,11 @@ describe('validatePhoneInput', () => {
     assert.ok(error!.includes('maximum is 15'));
   });
 
+  test('a short local number keeps its 0', () => {
+    assert.equal(normalizePhone('98000000'), '98000000');
+    assert.equal(normalizePhone('55012345'), '55012345');
+  });
+
   test('Saudi number with redundant local leading zero is stripped and valid', () => {
     const [valid, error, normalized] = validatePhoneInput('9660559123456');
     assert.equal(valid, true);

@@ -23,7 +23,7 @@ import { enrichError, UNKNOWN_OUTCOME_ACTION, type ApiResponse } from './errors.
 import { apiRequest, buildUserAgent, UnknownOutcomeError } from './request.js'; // buildUserAgent
 import { loadEnvFile } from './env.js';
 
-const BATCH_SIZE = 200;
+const BATCH_SIZE = 500;
 const BATCH_DELAY_MS = 500;                          // 0.5 s → max 2 req/s
 const ERR013_WAITS_MS = [30_000, 60_000, 120_000];  // retry backoff for queue-full
 const CLIENT_REF_MAX_LENGTH = 128;
@@ -56,7 +56,7 @@ export interface SendResult extends ApiResponse {
 export interface BulkSendResult {
   result: 'OK' | 'PARTIAL' | 'ERROR';
   bulk: true;
-  /** Number of batches sent (each batch is up to 200 numbers). */
+  /** Number of batches sent (each batch is up to 500 numbers). */
   batches: number;
   /** Total number of recipients across all successful batches. */
   numbers: number;
@@ -367,13 +367,13 @@ export class KwtSMS {
    * Send SMS to one or more phone numbers.
    *
    * Normalizes numbers and cleans the message automatically.
-   * For >200 numbers, splits into batches of 200 automatically.
+   * For >500 numbers, splits into batches of 500 automatically.
    * Never throws.
    *
    * @param mobile  Single number, array of numbers, or comma-separated string
    * @param message SMS text (cleaned automatically)
    * @param sender  Optional sender ID override for this call only
-   * @param clientRef Optional reference (max 128 characters, up to 200 numbers per call). A repeat of the same
+   * @param clientRef Optional reference (max 128 characters, up to 500 numbers per call). A repeat of the same
    *                  reference on this client is not sent again. Never sent to the API.
    */
   async send(
