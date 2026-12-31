@@ -86,11 +86,11 @@ describe('*-exact credit fields', () => {
 
   test('bulk send totals use exact values', async () => {
     const m = mockApi([
-      { result: 'OK', 'msg-id': 'b1', numbers: 200, 'points-charged': 3, 'balance-after': 44, 'points-charged-exact': 2.5, 'balance-after-exact': 44.5 },
+      { result: 'OK', 'msg-id': 'b1', numbers: 500, 'points-charged': 3, 'balance-after': 44, 'points-charged-exact': 2.5, 'balance-after-exact': 44.5 },
       { result: 'OK', 'msg-id': 'b2', numbers: 1, 'points-charged': 1, 'balance-after': 44, 'points-charged-exact': 0.5, 'balance-after-exact': 44.0 },
     ]);
     try {
-      const nums = Array.from({ length: 201 }, (_, i) => `9659${String(i).padStart(7, '0')}`);
+      const nums = Array.from({ length: 501 }, (_, i) => `9659${String(i).padStart(7, '0')}`);
       const r = (await client().send(nums, 'Bulk')) as BulkSendResult;
       assert.equal(r['points-charged'], 3);
       assert.equal(r['balance-after'], 44);

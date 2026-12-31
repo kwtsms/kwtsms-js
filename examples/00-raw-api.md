@@ -212,7 +212,7 @@ const result = await post('send', {
 - `balance-after`: your new credit balance. No need to call `/balance/` again.
 - `unix-timestamp`: GMT+3 (Asia/Kuwait server time), not UTC. Convert when storing.
 
-**Multiple numbers:** comma-separated, max 200 per request:
+**Multiple numbers:** comma-separated, max 500 per request:
 ```typescript
 mobile: '965XXXXXXXX,96512345678,965XXXXXXXX'
 ```
@@ -289,7 +289,7 @@ Once you understand the raw API, use the `kwtsms` library for production code. I
 - Phone number normalization (Arabic digits, `+` prefix, `00` prefix, spaces)
 - Message cleaning (emoji stripping, control character removal, Arabic digit conversion)
 - Input validation before API calls (no wasted requests)
-- Bulk sending with auto-batching (>200 numbers split into batches with delay)
+- Bulk sending with auto-batching (>500 numbers split into batches with delay)
 - Error enrichment (human-readable `action` hints for every error code)
 - JSONL logging with password masking
 - `.env` file loading

@@ -176,7 +176,7 @@ const result = await sms.send(['965XXXXXXXX', '+96512345678'], 'Hello all!');
 const result = await sms.send('965XXXXXXXX', 'Alert!', 'OTHER-ID');
 ```
 
-For >200 numbers: automatically split into batches of 200 with 0.5s delay between batches.
+For >500 numbers: automatically split into batches of 500 with 0.5s delay between batches.
 
 **Response (single batch):**
 ```json
@@ -193,7 +193,7 @@ Credit values (`points-charged`, `balance-after`, balance) use the exact decimal
 
 **Unknown outcome and `clientRef`:**
 - If a send may have reached kwtSMS but the answer was lost (timeout after the request was written, connection reset, non-JSON or cut-off reply), the result is `code: 'UNKNOWN_OUTCOME'`. Check the Sending Queue or message reports in your account before you send again. It is never retried automatically. `NETWORK` means the request never reached kwtSMS.
-- Optional `clientRef` (max 128 characters, up to 200 numbers per call, kept in this client only, never sent to the API): the same reference with the same numbers, message, sender ID and test flag after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. The same reference with other content returns `REFERENCE_REUSED` and sends nothing: use a new reference for each new message. A call with a reference and more than 200 numbers is refused and nothing is sent. An API error does not keep the reference. The last 1000 references are remembered; the oldest finished ones are dropped, never one whose send is still running.
+- Optional `clientRef` (max 128 characters, up to 500 numbers per call, kept in this client only, never sent to the API): the same reference with the same numbers, message, sender ID and test flag after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. The same reference with other content returns `REFERENCE_REUSED` and sends nothing: use a new reference for each new message. A call with a reference and more than 500 numbers is refused and nothing is sent. An API error does not keep the reference. The last 1000 references are remembered; the oldest finished ones are dropped, never one whose send is still running.
 
 ```typescript
 const r = await sms.send('965XXXXXXXX', 'Your OTP is: 123456', undefined, 'order-1042-otp');
@@ -456,8 +456,8 @@ Before going live, test these scenarios:
 - **Local leading zero correction**: Numbers entered as country code + local-with-zero (e.g., `9660559123456`) are automatically corrected to `966559123456`.
 - **Duplicate phone removal**: If the same number appears multiple times (in different formats), it is sent only once.
 - **Message cleaning**: Emojis removed (codepoint-safe via `Array.from()`). Hidden control characters (BOM, zero-width spaces, directional marks) removed. HTML tags stripped. Arabic-Indic digits in message body converted to Latin.
-- **Batch splitting**: More than 200 numbers are automatically split into batches of 200 with 0.5s delay between batches.
-- **ERR013 retry**: In bulk sends (more than 200 numbers) a queue-full error is retried up to 3 times with backoff (30s / 60s / 120s). A single send returns ERR013.
+- **Batch splitting**: More than 500 numbers are automatically split into batches of 500 with 0.5s delay between batches.
+- **ERR013 retry**: In bulk sends (more than 500 numbers) a queue-full error is retried up to 3 times with backoff (30s / 60s / 120s). A single send returns ERR013.
 - **Error enrichment**: Every API error response includes an `action` field with a developer-friendly fix hint.
 - **Credential masking**: Passwords are always masked as `***` in log files. Never exposed.
 - **Balance caching**: Balance is cached from every `verify()` and `send()` response. `balance()` falls back to the cached value on API failure.
