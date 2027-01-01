@@ -425,6 +425,15 @@ export function maskPhone(phone: string): string {
   return `${prefix}${masked}${suffix}`;
 }
 
+/** Error text for a number that does not match its country's format */
+function formatError(raw: string, normalized: string, error?: string): string {
+  // A Kuwait number typed without 965 looks like the start of another country's number
+  if (/^[4569]\d{7}$/.test(normalized) && !/\+|^(00|\u0660\u0660|\u06f0\u06f0)/.test(raw)) {
+    return `'${raw}' has no country code or is not complete. For a Kuwait number add 965 in front, for example 965XXXXXXXX`;
+  }
+  return error ?? 'Invalid phone number format';
+}
+
 /**
  * Validate a raw phone number before sending to the kwtSMS API.
  *
@@ -485,13 +494,13 @@ export function validatePhoneInput(phone: string): [boolean, string | null, stri
         if (retryCheck.valid) {
           candidate = stripped;
         } else {
-          return [false, formatCheck.error ?? 'Invalid phone number format', normalized];
+          return [false, formatError(raw, normalized, formatCheck.error), normalized];
         }
       } else {
-        return [false, formatCheck.error ?? 'Invalid phone number format', normalized];
+        return [false, formatError(raw, normalized, formatCheck.error), normalized];
       }
     } else {
-      return [false, formatCheck.error ?? 'Invalid phone number format', normalized];
+      return [false, formatError(raw, normalized, formatCheck.error), normalized];
     }
   }
 

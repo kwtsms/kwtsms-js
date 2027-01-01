@@ -157,3 +157,16 @@ test('a country that keeps the 0 after its code', () => {
   assert.equal(normalizePhone('+225 07 12 34 56 78'), '2250712345678');
   assert.equal(normalizePhone('9660559123456'), '966559123456');
 });
+
+test('a Kuwait number without 965 gets a message that says so', () => {
+  for (const raw of ['98000000', '66000000', '41000000', '9800 0000', '098000000', '\u0669\u0668' + '\u0660'.repeat(6)]) {
+    const [valid, error] = validatePhoneInput(raw);
+    assert.equal(valid, false);
+    assert.match(error ?? '', /add 965 in front/);
+  }
+  for (const raw of ['+98000000', '0098000000', '\u0660\u066098000000', '22110000', '980000000']) {
+    const [valid, error] = validatePhoneInput(raw);
+    assert.equal(valid, false);
+    assert.doesNotMatch(error ?? '', /965/);
+  }
+});
